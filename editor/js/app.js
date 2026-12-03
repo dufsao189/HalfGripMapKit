@@ -82,6 +82,7 @@ function status() {
   const errs = issues.filter((i) => i.level === 'error').length, warns = issues.filter((i) => i.level === 'warn').length;
   $('#status').innerHTML = '';
   $('#status').append(
+    h('span', { class: 'credit' }, 'Made by Dufsao189 and Claude AI ❤️'),
     h('span', {}, `Lap ${road.end.toFixed(0)} m`),
     h('span', {}, `${store.map.track.nodes.length} nodes`),
     h('span', {}, `${store.map.objects.length} objects`),

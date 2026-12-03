@@ -123,3 +123,4 @@ table.surfaces input[type=color] { width: 30px; height: 20px; padding: 0; }
 #viewmenu .vm-types.off { opacity: .4; }
 #viewmenu .vm-buttons { display: flex; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
 #viewmenu .vm-buttons button { font-size: 11px; padding: 3px 6px; }
+#status .credit { color: var(--muted); padding-right: 10px; border-right: 1px solid var(--line); }
