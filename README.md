@@ -26,7 +26,8 @@ Start a run: the maps are in the pool with the game's own. To go straight to one
 ## Making maps
 
 Open the editor: it starts on [Figure Eight](https://github.com/dufsao189/HalfGripFigureEight), a map made with it, to change
-or learn from. More in its *Examples* menu: [Jump Park](https://github.com/dufsao189/HalfGripJumpPark), also made with it, and a canyon. The editor's
+or learn from. More in its *Examples* menu: [Jump Park](https://github.com/dufsao189/HalfGripJumpPark) and
+[Canyon Run](https://github.com/dufsao189/HalfGripCanyonRun) (which has its own script), also made with it. The editor's
 Help tab covers every tool. Your work is saved in the browser as you go; *Export mod* makes the .zip to share, and *Open* reads one
 back.
 
