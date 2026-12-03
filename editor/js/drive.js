@@ -19,13 +19,16 @@ export class TestDrive {
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     this.onStop = null;
+    // Set by the editor: (hit) => { name, grip, resistance } for what the marker stands on.
+    this.surfaceOf = null;
+    this.surface = { name: 'asphalt', grip: 1, resistance: 1 };
   }
 
   start(map, road) {
     this.map = map;
     this.road = road;
     this.solids = this.vp.solids(map);
-    this.floorY = Math.min(map.environment.ground.visible ? map.environment.ground.y : Infinity, ...road.P.map((p) => p[1])) - 40;
+    this.floorY = Math.min(map.environment.ground.visible ? map.environment.ground.y : Infinity, ...road.P.map((p) => p[1]), this.vp.terrainMesh ? this.vp.terrainMesh.geometry.boundingBox.min.y : Infinity) - 40;
     if (!this.car) this.car = carMesh();
     this.vp.layers.drive.add(this.car);
     // The player's slot: the back of the grid.
@@ -85,11 +88,14 @@ export class TestDrive {
     let fwd = this.vel.dot(f), lat = this.vel.dot(r), vy = this.vel.y;
 
     if (this.grounded) {
-      if (throttle) fwd += ACCEL * (1 - Math.max(0, fwd) / TOP) * dt;
-      if (brake) fwd -= (fwd > 1 ? BRAKE : ACCEL * 0.5) * dt;
+      // The surface: less grip slides more and brakes less; more resistance drags (a rough feel for it, not the game's sums).
+      const g = this.surface.grip, drag = Math.max(0, this.surface.resistance - 1) * 0.35;
+      if (throttle) fwd += ACCEL * Math.min(1, g * 1.1) * (1 - Math.max(0, fwd) / TOP) * dt;
+      if (brake) fwd -= (fwd > 1 ? BRAKE * g : ACCEL * 0.5) * dt;
       if (!throttle && !brake) fwd -= fwd * 0.4 * dt;
+      fwd -= fwd * drag * dt;
       fwd = Math.max(-20, fwd);
-      lat *= Math.exp(-(hand ? DRIFT_GRIP : GRIP) * dt);
+      lat *= Math.exp(-(hand ? DRIFT_GRIP : GRIP * g * g) * dt);
       if (hand) fwd -= fwd * 0.5 * dt;
       const turn = steer * STEER * Math.max(-1, Math.min(1, fwd / 10)) * (1 - 0.45 * Math.min(1, Math.abs(fwd) / TOP));
       this.yaw += turn * dt;
@@ -142,6 +148,7 @@ export class TestDrive {
           this.grounded = true;
           this.normal = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
           if (this.normal.y < 0) this.normal.negate();   // faces wound either way (the mirror flips them)
+          if (this.surfaceOf) this.surface = this.surfaceOf(hit) || this.surface;
         }
       }
     } else {
@@ -167,7 +174,7 @@ export class TestDrive {
     this.timeLap();
     const ups = Math.round(new THREE.Vector3(this.vel.x, 0, this.vel.z).length());
     const fmt = (t) => (t == null ? '--' : (t / 1000).toFixed(1) + ' s');
-    this.hud.innerHTML = `TEST RUN (editor marker, not game handling)<br>${ups} u/s &middot; lap ${this.lap.count + 1}: ${fmt(performance.now() - this.lap.started)} &middot; last ${fmt(this.lap.last)} &middot; best ${fmt(this.lap.best)}<br><small>W/S or arrows, A/D steer, Space slide, R back on the road, Esc to stop</small>`;
+    this.hud.innerHTML = `TEST RUN (editor marker, not game handling)<br>${ups} u/s &middot; ${this.surface.name} &middot; lap ${this.lap.count + 1}: ${fmt(performance.now() - this.lap.started)} &middot; last ${fmt(this.lap.last)} &middot; best ${fmt(this.lap.best)}<br><small>W/S or arrows, A/D steer, Space slide, R back on the road, Esc to stop</small>`;
   }
 
   timeLap() {

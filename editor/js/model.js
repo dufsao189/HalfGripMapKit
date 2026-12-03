@@ -9,8 +9,25 @@ export const MAPKIT_VERSION = '1.0.0';
 export const EDGES = ['none', 'kerb', 'barrier', 'wall', 'kerb+barrier', 'kerb+wall'];
 export const WEATHER = ['clear', 'rain', 'snow', 'ash'];
 
+// What a car drives on: the game's own values for its maps' surfaces (ice is MapKit's). The same table as MapKit/src/Surfaces.cs.
+// grip: cornering and braking, resistance: rolling drag, suspension: ride height offset, offroad: off-road tyre sounds.
+export const SURFACES = {
+  asphalt:  { label: 'Asphalt',  grip: 1.0,  resistance: 1.0, suspension: 0.1,   offroad: false, color: '#333338' },
+  dirt:     { label: 'Dirt',     grip: 0.7,  resistance: 2.0, suspension: 0.1,   offroad: true,  color: '#7a5c3e' },
+  grass:    { label: 'Grass',    grip: 0.8,  resistance: 1.1, suspension: -0.02, offroad: true,  color: '#4f7a35' },
+  snow:     { label: 'Snow',     grip: 0.7,  resistance: 1.0, suspension: -0.12, offroad: true,  color: '#e6edf2' },
+  hardpack: { label: 'Hardpack', grip: 0.9,  resistance: 0.3, suspension: -0.1,  offroad: true,  color: '#a08a6a' },
+  ice:      { label: 'Ice',      grip: 0.45, resistance: 0.9, suspension: -0.1,  offroad: false, color: '#bfe3f0' },
+};
+
+// A surface with the map's own changes ("surfaces" in map.json) on top of the preset.
+export function surfaceOf(map, name) {
+  const base = SURFACES[name] || SURFACES.asphalt;
+  return { ...base, ...((map.surfaces || {})[name] || {}), name: SURFACES[name] ? name : 'asphalt' };
+}
+
 // Defaults: the same as MapKit/src/MapData.cs.
-export function defaultNode(p) { return { p: p.map(round2), w: 12, bank: 0, l: 'kerb', r: 'kerb' }; }
+export function defaultNode(p) { return { p: p.map(round2), w: 12, bank: 0, l: 'kerb', r: 'kerb', surface: 'asphalt' }; }
 
 export const PROP_TYPES = {
   box:      { label: 'Box',             s: [6, 3, 6],    color: '#8a8a86', solid: true },
@@ -88,7 +105,8 @@ export function normalize(raw) {
     benchmark: 1,
     icon: 'map_icon.png',
     environment: {
-      ground: { visible: true, size: 3000, y: 0, color: '#5c6645' },
+      ground: { visible: true, size: 3000, y: 0, color: '#5c6645', surface: 'grass' },
+      terrain: { on: false, size: 2000, res: 128, cx: 0, cz: 0, heights: '', paint: '', surfaces: ['grass', 'dirt', 'hardpack', 'snow', 'asphalt', 'ice'] },
       weather: 'clear',
       fog: { on: true, color: '#9ea8b3', start: 80, end: 1400 },
       light: { keepHost: true, sun: '#fff5e0', sunIntensity: 1, ambient: '#8c949e' },
@@ -102,6 +120,7 @@ export function normalize(raw) {
       nodes: [],
     },
     ai: { margin: 3, spacing: 16, heightWeight: 3, custom: null, zones: [] },
+    surfaces: {},
     objects: [],
     custom: {},
   }, raw || {});

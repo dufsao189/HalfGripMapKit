@@ -19,9 +19,9 @@ namespace HalfGripMapKit
 		public static void Build(Kit kit, MapData map, Curve road)
 		{
 			MapData.TrackData t = map.Track;
-			Batch slab = kit.Get("road", t.Road, collide: true);
 			Batch kerbA = kit.Get("kerbs a", t.KerbA, collide: true);
 			Batch kerbB = kit.Get("kerbs b", t.KerbB, collide: true);
+			kerbA.Surface = kerbB.Surface = map.SurfaceOf("asphalt");
 			Batch barrier = kit.Get("barriers", t.Barrier, collide: true, wall: true);
 			Batch wall = kit.Get("walls", t.Wall, collide: true, wall: true);
 			Batch line = kit.Get("centre line", t.Line);
@@ -42,17 +42,21 @@ namespace HalfGripMapKit
 				// The slab: top, bottom and both sides.
 				Vector3 la = pa - ra * wa, lb = pb - rb * wb, rra = pa + ra * wa, rrb = pb + rb * wb;
 				Vector3 da = -ua * t.Thickness, db = -ub * t.Thickness;
+				MapData.Node node = map.Track.Nodes[road.Seg[i]];
+				// One batch per surface: each gets that surface's handling. Asphalt keeps the track's road colour.
+				Surface surface = map.SurfaceOf(node.Surface);
+				Batch slab = kit.Get("road " + surface.Name, surface.Name == "asphalt" ? t.Road : surface.Color, collide: true);
+				slab.Surface = surface;
 				slab.Quad(la, lb, rrb, rra, (ua + ub) * 0.5f);
 				slab.Quad(la + da, lb + db, rrb + db, rra + da, -(ua + ub) * 0.5f);
 				slab.Quad(la, lb, lb + db, la + da, -(ra + rb));
 				slab.Quad(rra, rrb, rrb + db, rra + da, ra + rb);
 
-				MapData.Node node = map.Track.Nodes[road.Seg[i]];
 				float mid = (road.Cum[i] + (j > i ? road.Cum[j] : road.Length)) * 0.5f;
 				Side(node.L, -1f);
 				Side(node.R, 1f);
 
-				if (t.CenterLine && Mathf.Repeat(mid, 12f) < 6f)
+				if (t.CenterLine && surface.Name == "asphalt" && Mathf.Repeat(mid, 12f) < 6f)
 				{
 					Ribbon(line, pa, pb, ra, rb, ua, ub, -0.2f, 0.2f, 0.03f);
 				}
@@ -101,7 +105,11 @@ namespace HalfGripMapKit
 				Vector3 c = (lo + hi) * 0.5f;
 				float h = map.Env.GroundSize * 0.5f;
 				float y = map.Env.GroundY;
-				kit.Get("ground", map.Env.GroundColor, collide: true).Span(c.x - h, y - 4f, c.z - h, c.x + h, y, c.z + h);
+				Batch g = kit.Get("ground", map.Env.GroundColor, collide: true);
+				g.Surface = map.SurfaceOf(map.Env.GroundSurface);
+				// Under the terrain, the flat ground sits a little lower, so the two never flicker into each other.
+				float under = map.Terrain.On ? 0.3f : 0f;
+				g.Span(c.x - h, y - 4f - under, c.z - h, c.x + h, y - under, c.z + h);
 			}
 		}
 
@@ -158,7 +166,6 @@ namespace HalfGripMapKit
 		private static void Supports(Kit kit, MapData map, Curve road)
 		{
 			Batch b = kit.Get("supports", map.Track.Support, collide: true);
-			float ground = map.Env.GroundY;
 			float end = road.Closed ? road.Length : road.Cum[road.Cum.Length - 1];
 			for (float s = SupportEvery * 0.5f; s < end; s += SupportEvery)
 			{
@@ -169,6 +176,7 @@ namespace HalfGripMapKit
 				foreach (float o in offsets)
 				{
 					Vector3 at = p + r * o;
+					float ground = map.GroundAt(at.x, at.z);
 					float top = at.y - map.Track.Thickness + 0.2f;
 					if (top - ground < 2f)
 					{

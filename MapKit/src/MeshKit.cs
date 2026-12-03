@@ -15,6 +15,7 @@ namespace HalfGripMapKit
 		public bool Collide;
 		public bool Wall;
 		public bool Unlit;
+		public Surface Surface;   // drivable: its collider gets the game's handling for this surface
 
 		private readonly List<Vector3> verts = new List<Vector3>();
 		private readonly List<int> tris = new List<int>();

@@ -1,6 +1,6 @@
 // Half Grip MapKit editor: wires the map store to the 3D view, the tools, the side panels and the code tab.
 import * as THREE from 'three';
-import { Store, PROP_TYPES, EDGES, WEATHER, defaultNode, defaultProp, round2, toJson, normalize, newMeta, slug, MAPKIT_VERSION } from './model.js';
+import { Store, PROP_TYPES, EDGES, WEATHER, SURFACES, surfaceOf, defaultNode, defaultProp, round2, toJson, normalize, newMeta, slug, MAPKIT_VERSION } from './model.js';
 import { Curve, V } from './curve.js';
 import { Viewport } from './viewport.js';
 import { toThree, fromThree, eulerFromThree } from './preview.js';
@@ -10,6 +10,7 @@ import { exportZip, importFile, download } from './export.js';
 import { customTemplate } from './template.js';
 import { TestDrive } from './drive.js';
 import { CodeTab } from './code.js';
+import { Field } from './terrain.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => {
@@ -38,6 +39,11 @@ let panel = 'select';
 let zoneDraft = null;    // first click of a new zone: its start s
 let dragging = false;
 let fromInspector = false;
+let field = null;        // the terrain being shown and sculpted (terrain.js), or null when the map has none
+let fieldSig = '';
+let keepField = false;   // the map's terrain was just written from field: no need to read it back
+const brush = { mode: 'raise', radius: 30, strength: 0.5, surface: 'dirt', hills: { height: 25, scale: 260, seed: 1 }, blend: 24 };
+let stroke = null;       // a brush stroke in progress: { at: [x, y, z] game coords, target, painted }
 
 // ---- rebuilding ----------------------------------------------------------------------------------------------------
 
@@ -47,7 +53,8 @@ function rebuild(what = 'all') {
   road = new Curve(m.track.nodes, m.track.closed);
   if (m.track.start > road.end) m.track.start = 0;
   vp.setEnvironment(m);
-  vp.buildTrack(m, road);
+  syncTerrain(m);
+  vp.buildTrack(m, road, groundAt);
   if (what !== 'drag-prop') vp.buildProps(m);
   if (!dragging) vp.buildHandles(m, road, sel);
   vp.buildZones(m, road, sel);
@@ -55,7 +62,7 @@ function rebuild(what = 'all') {
   aiTimer = setTimeout(() => {
     analysis = analyse(m, road);
     vp.buildAi(m, road, analysis);
-    issues = validate(m, road, store.meta);
+    issues = validate(m, road, store.meta, field ? (x, z) => field.heightAt(x, z) : null);
     status();
     if (panel === 'ai' || panel === 'check') renderPanel();
   }, dragging ? 120 : 30);
@@ -89,9 +96,156 @@ function hint() {
     case 'track': return 'Click the ground: add a node after the selected one · click the road: insert a node · drag the gizmo to move (green arrow = height)';
     case 'ai': return store.map.ai.custom ? 'Click: add an AI node after the selected one · click the road: insert · Del removes' : 'The AI follows the road. To draw its path yourself: AI panel → Draw my own path';
     case 'props': return `Click to place: ${PROP_TYPES[propType].label} · W move · E rotate · R resize · Ctrl+D duplicate`;
+    case 'terrain': return brush.mode === 'paint'
+      ? `Drag to paint ${SURFACES[brush.surface]?.label || brush.surface}: on the terrain, or on the road (sets that section's surface) · [ ] brush size`
+      : `Drag to ${brush.mode} the terrain (Shift: the opposite) · [ ] brush size · right drag: orbit`;
     case 'zones': return zoneDraft == null ? 'Click the road where the zone starts' : 'Click the road where the zone ends (Esc to cancel)';
     default: return 'Click to select · right drag: orbit · middle drag: pan · wheel: zoom · F: focus · T: top view';
   }
+}
+
+// ---- terrain -------------------------------------------------------------------------------------------------------
+
+function terrainSig(m) {
+  const t = m.environment.terrain;
+  return [t.size, t.res, t.cx, t.cz, t.heights.length, t.heights, t.paint, t.surfaces.join(), m.environment.ground.y, JSON.stringify(m.surfaces)].join('|');
+}
+
+// Keeps `field` and the terrain mesh in step with the map.
+function syncTerrain(m) {
+  const t = m.environment.terrain;
+  if (!t.on) { field = null; fieldSig = ''; vp.setTerrain(null); return; }
+  const sig = terrainSig(m);
+  if (keepField && field) { keepField = false; fieldSig = sig; field.updateMesh(); return; }
+  if (field && sig === fieldSig) return;
+  field = new Field(t, m.environment.ground.y);
+  vp.setTerrain(field.buildMesh((name) => surfaceOf(m, name).color));
+  fieldSig = sig;
+}
+
+function groundAt(x, z) {
+  const y = field ? field.heightAt(x, z) : null;
+  return y == null ? store.map.environment.ground.y : y;
+}
+
+// What the test-run marker stands on.
+drive.surfaceOf = (hit) => {
+  const m = store.map;
+  if (hit.object === vp.terrainMesh && field) {
+    const c = field.cell, i = Math.floor((fromThree(hit.point)[0] - field.x0) / c), j = Math.floor((fromThree(hit.point)[2] - field.z0) / c);
+    const k = Math.max(0, Math.min(field.res - 1, j)) * field.res + Math.max(0, Math.min(field.res - 1, i));
+    const sf = surfaceOf(m, field.names[field.paint[k]] || 'grass');
+    return { ...sf, grip: sf.grip * m.environment.grip };
+  }
+  const name = hit.object.userData.surface || (hit.object.name === 'ground' ? m.environment.ground.surface : 'asphalt');
+  const sf = surfaceOf(m, name === 'terrain' ? 'grass' : name);
+  return { ...sf, grip: sf.grip * m.environment.grip };
+};
+
+// Where the brush is: on the terrain (or, painting, on the road too), else on the flat ground.
+function brushHit(e) {
+  const m = store.map;
+  const objs = vp.terrainMesh ? [vp.terrainMesh] : [];
+  if (brush.mode === 'paint') objs.unshift(...(vp.roadMeshes || []));
+  const hit = objs.length ? vp.hit(e, objs) : null;
+  if (hit) return { point: fromThree(hit.point), road: hit.object !== vp.terrainMesh, three: hit.point };
+  const p = vp.onPlane(e, m.environment.ground.y);
+  return p ? { point: fromThree(p), road: false, three: p } : null;
+}
+
+function terrainOn() {
+  if (store.map.environment.terrain.on) return true;
+  toast('Turn the terrain on first (Terrain panel).');
+  showPanel('terrain');
+  return false;
+}
+
+function applyBrush(dt) {
+  if (!stroke || !field) return;
+  const [x, y, z] = stroke.at;
+  const sgn = stroke.lower ? -1 : 1;
+  switch (brush.mode) {
+    case 'raise': field.raise(x, z, brush.radius, sgn * brush.strength * 14, dt); break;
+    case 'lower': field.raise(x, z, brush.radius, -brush.strength * 14, dt); break;
+    case 'smooth': field.smooth(x, z, brush.radius, brush.strength, dt); break;
+    case 'flatten': field.flatten(x, z, brush.radius, stroke.target, brush.strength, dt); break;
+    case 'paint':
+      if (stroke.road) paintRoad(stroke.at);
+      else field.paintAt(x, z, brush.radius, brush.surface);
+      break;
+  }
+  if (brush.mode !== 'paint' || !stroke.road) field.updateMesh();
+}
+
+// The paint brush on the road sets the surface of the section under it (from one node to the next).
+function paintRoad(at) {
+  const i = road.Seg[road.nearestIndex(at)];
+  const n = store.map.track.nodes[i];
+  if (!n || n.surface === brush.surface) return;
+  stroke.painted = true;
+  store.change((m) => { m.track.nodes[i].surface = brush.surface; }, { checkpoint: false });
+}
+
+function endStroke() {
+  if (!stroke) return;
+  const s0 = stroke;
+  stroke = null;
+  if (!field || (brush.mode === 'paint' && s0.road)) return;
+  keepField = true;
+  store.change((m) => field.save(m.environment.terrain), { checkpoint: false });
+}
+
+// Resizes or moves the terrain, keeping the heights and paint that are still on it.
+function reshapeTerrain(m, size, res, cx, cz) {
+  const t = m.environment.terrain;
+  const old = field || new Field(t, m.environment.ground.y);
+  const nf = new Field({ size, res, cx, cz, surfaces: old.names }, m.environment.ground.y);
+  const n = res + 1, c = size / res;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const y = old.heightAt(cx - size / 2 + i * c, cz - size / 2 + j * c);
+    nf.h[j * n + i] = y == null ? 0 : y - old.gy;
+  }
+  for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
+    const x = cx - size / 2 + (i + 0.5) * c, z = cz - size / 2 + (j + 0.5) * c;
+    const oi = Math.floor((x - old.x0) / old.cell), oj = Math.floor((z - old.z0) / old.cell);
+    if (oi >= 0 && oj >= 0 && oi < old.res && oj < old.res) nf.paint[j * res + i] = old.paint[oj * old.res + oi];
+  }
+  Object.assign(t, { size, res, cx, cz });
+  nf.save(t);
+}
+
+// A terrain square round the track with room to spare, centred on it.
+function terrainAroundTrack(m) {
+  let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
+  for (const p of road.P) { lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[2])]; hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[2])]; }
+  if (!isFinite(lo[0])) return { size: 1000, cx: 0, cz: 0 };
+  const size = Math.min(6000, Math.ceil((Math.max(hi[0] - lo[0], hi[1] - lo[1]) + 500) / 100) * 100);
+  return { size, cx: Math.round((lo[0] + hi[0]) / 2), cz: Math.round((lo[1] + hi[1]) / 2) };
+}
+
+// Whole-terrain changes, as one undo step each.
+// Sets every object off the road down (or up) onto the terrain: after hills are made, trees and rocks stay where they were.
+function objectsOntoTerrain() {
+  if (!field) return;
+  let moved = 0;
+  set((m) => {
+    for (const o of m.objects) {
+      const s = road.project(o.p, m.ai.heightWeight), q = road.pointAt(s);
+      if (Math.hypot(o.p[0] - q[0], o.p[2] - q[2]) < road.widthAt(s) + 4) continue;   // on or by the road: leave it
+      const y = field.heightAt(o.p[0], o.p[2]);
+      if (y == null || Math.abs(y - o.p[1]) < 0.05) continue;
+      o.p[1] = round2(y); moved++;
+    }
+  });
+  toast(moved ? `${moved} objects put onto the terrain.` : 'Everything is already on the terrain.');
+}
+
+function terrainOp(fn) {
+  if (!field) return;
+  store.checkpoint();
+  fn(field);
+  keepField = true;
+  store.change((m) => field.save(m.environment.terrain), { checkpoint: false });
 }
 
 // ---- the gizmo -----------------------------------------------------------------------------------------------------
@@ -153,6 +307,9 @@ function setTool(t) {
   zoneDraft = null;
   for (const b of document.querySelectorAll('#tools [data-tool]')) b.classList.toggle('on', b.dataset.tool === t);
   $('#palette').hidden = t !== 'props';
+  $('#brushes').hidden = t !== 'terrain';
+  if (t !== 'terrain') vp.brush(null);
+  if (t === 'terrain') { if (!store.map.environment.terrain.on) toast('The terrain is off: turn it on in the Terrain panel.'); showPanel('terrain'); }
   status();
 }
 
@@ -167,20 +324,48 @@ for (const [type, d] of Object.entries(PROP_TYPES)) {
   } }, d.label));
 }
 
+// Terrain brushes.
+const BRUSHES = [['raise', 'Raise'], ['lower', 'Lower'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['paint', 'Paint']];
+function setBrush(mode) {
+  brush.mode = mode;
+  for (const b of document.querySelectorAll('#brushes button')) b.classList.toggle('on', b.dataset.mode === mode);
+  status();
+  if (panel === 'terrain') renderPanel();
+}
+for (const [mode, label] of BRUSHES) $('#brushes').append(h('button', { 'data-mode': mode, class: mode === brush.mode ? 'on' : '', onclick: () => setBrush(mode) }, label));
+
 // Click (not drag) on the view.
 let downAt = null;
 const canvas = vp.renderer.domElement;
-canvas.addEventListener('pointerdown', (e) => { if (e.button === 0) downAt = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button === 0) downAt = [e.clientX, e.clientY];
+  if (e.button !== 0 || tool !== 'terrain' || drive.active) return;
+  if (!terrainOn()) return;
+  const hit = brushHit(e);
+  if (!hit) return;
+  store.checkpoint();
+  stroke = { at: hit.point, road: hit.road, lower: e.shiftKey, target: field.heightAt(hit.point[0], hit.point[2]) ?? hit.point[1] };
+  canvas.setPointerCapture(e.pointerId);
+  applyBrush(1 / 60);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (tool !== 'terrain' || drive.active) return;
+  const hit = brushHit(e);
+  vp.brush(hit ? hit.three : null, brush.radius);
+  if (stroke && hit) { stroke.at = hit.point; stroke.lower = e.shiftKey; if (brush.mode === 'paint') stroke.road = hit.road; }
+});
+canvas.addEventListener('pointerleave', () => { if (!stroke) vp.brush(null); });
+window.addEventListener('pointerup', (e) => { if (e.button === 0) endStroke(); });
 canvas.addEventListener('pointerup', (e) => {
   if (e.button !== 0 || !downAt || drive.active) return;
   const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]);
   downAt = null;
-  if (moved > 5 || vp.tc.dragging || vp.tc.axis) return;
+  if (moved > 5 || vp.tc.dragging || vp.tc.axis || tool === 'terrain') return;
   click(e);
 });
 
 function surfaceHit(e, withProps = true) {
-  const objs = [...(vp.roadMeshes || []), ...(withProps ? vp.propObjects || [] : []), ...vp.layers.ground.children.filter((g) => g.visible)];
+  const objs = [...(vp.roadMeshes || []), ...(withProps ? vp.propObjects || [] : []), ...vp.layers.ground.children.filter((g) => g.visible), ...(vp.terrainMesh ? [vp.terrainMesh] : [])];
   const hit = vp.hit(e, objs);
   if (hit) return { point: fromThree(hit.point).map(round2), onRoad: (vp.roadMeshes || []).includes(hit.object), hit };
   const p = vp.onPlane(e, store.map.environment.ground.y);
@@ -279,6 +464,9 @@ window.addEventListener('keydown', (e) => {
     case '3': setTool('ai'); break;
     case '4': setTool('props'); break;
     case '5': setTool('zones'); break;
+    case '6': setTool('terrain'); break;
+    case '[': if (tool === 'terrain') { brush.radius = Math.max(4, Math.round(brush.radius / 1.25)); vp.brush(null); status(); if (panel === 'terrain') renderPanel(); } break;
+    case ']': if (tool === 'terrain') { brush.radius = Math.min(300, Math.round(brush.radius * 1.25)); vp.brush(null); status(); if (panel === 'terrain') renderPanel(); } break;
     case 'w': case 'W': gizmoMode = 'translate'; attachGizmo(); break;
     case 'e': case 'E': gizmoMode = 'rotate'; attachGizmo(); break;
     case 'r': case 'R': gizmoMode = 'scale'; attachGizmo(); break;
@@ -375,7 +563,7 @@ function renderPanel() {
   const host = $('#panel');
   host.innerHTML = '';
   const m = store.map;
-  const P = { select: selectPanel, map: mapPanel, track: trackPanel, ai: aiPanel, world: worldPanel, check: checkPanel }[panel];
+  const P = { select: selectPanel, map: mapPanel, track: trackPanel, ai: aiPanel, terrain: terrainPanel, world: worldPanel, check: checkPanel }[panel];
   host.append(...[].concat(P(m)).filter(Boolean));
 }
 
@@ -402,11 +590,13 @@ function selectPanel(m) {
       slider('Banking', () => n.bank, (mm, v) => { mm.track.nodes[i].bank = v; }, { min: -45, max: 45, step: 1, unit: '°', title: '+ drops the right edge (for a right-hand bend).' }),
       choice('Left edge', EDGES, () => n.l, (mm, v) => { mm.track.nodes[i].l = v; }, 'From this node to the next.'),
       choice('Right edge', EDGES, () => n.r, (mm, v) => { mm.track.nodes[i].r = v; }),
+      choice('Surface', surfaceOptions(), () => n.surface || 'asphalt', (mm, v) => { mm.track.nodes[i].surface = v; }, 'What the road is made of from this node to the next: grip, drag and tyre sound. Or paint it with the Terrain tool (6) → Paint.'),
       h('p', { class: 'muted' }, `${s.toFixed(0)} m from the first node.`),
       h('div', { class: 'buttons' },
         btn('Start line here', () => set((mm) => { mm.track.start = Math.round(s); })),
         btn('Edges to all nodes', () => set((mm) => mm.track.nodes.forEach((x) => { x.l = n.l; x.r = n.r; }))),
         btn('Width to all', () => set((mm) => mm.track.nodes.forEach((x) => { x.w = n.w; }))),
+        btn('Surface to next node', () => { const k = (i + 1) % m.track.nodes.length; set((mm) => { mm.track.nodes[k].surface = n.surface || 'asphalt'; }); select({ kind: 'node', index: k }); }),
         btn('Delete', removeSelected, 'danger')))];
   }
   if (sel.kind === 'ai') {
@@ -453,7 +643,7 @@ function dropToSurface(i) {
   const o = vp.propObjects?.[i];
   const p = store.map.objects[i].p;
   const ray = new THREE.Raycaster(toThree(p).add(new THREE.Vector3(0, 200, 0)), new THREE.Vector3(0, -1, 0));
-  const hits = ray.intersectObjects([...(vp.roadMeshes || []), ...vp.layers.ground.children, ...(vp.propObjects || []).filter((x) => x !== o)], true);
+  const hits = ray.intersectObjects([...(vp.roadMeshes || []), ...vp.layers.ground.children, ...(vp.terrainMesh ? [vp.terrainMesh] : []), ...(vp.propObjects || []).filter((x) => x !== o)], true);
   const y = hits.length ? hits[0].point.y : store.map.environment.ground.y;
   set((m) => { m.objects[i].p[1] = round2(y); });
 }
@@ -496,6 +686,7 @@ function trackPanel(m) {
       check('Dashed centre line', () => t.centerLine, (mm, v) => { mm.track.centerLine = v; }),
       check('Pillars under raised road', () => t.supports, (mm, v) => { mm.track.supports = v; })),
     section('Colours', ...[['road', 'Road'], ['line', 'Lines'], ['kerbA', 'Kerb'], ['kerbB', 'Kerb (2)'], ['barrier', 'Barriers'], ['wall', 'Walls'], ['support', 'Pillars']].map(([k, l]) => color(l, () => t.colors[k], (mm, v) => { mm.track.colors[k] = v; }))),
+    surfacesSection(m),
     section('Whole track',
       h('div', { class: 'buttons' },
         btn('Reverse direction', () => set((mm) => { mm.track.nodes.reverse(); mm.track.nodes.forEach((n) => { [n.l, n.r] = [n.r, n.l]; n.bank = -n.bank; }); mm.track.start = 0; })),
@@ -504,6 +695,37 @@ function trackPanel(m) {
         btn('Flatten', () => set((mm) => mm.track.nodes.forEach((n) => { n.p[1] = mm.environment.ground.y; }))),
         btn('Frame track (F)', () => vp.frame(road)))),
   ];
+}
+
+function surfaceOptions() { return Object.entries(SURFACES).map(([k, d]) => [k, d.label]); }
+
+// The road's sections by surface, and the surfaces' handling (the map may change it).
+function surfacesSection(m) {
+  const runs = [];
+  m.track.nodes.forEach((n, i) => {
+    const sname = n.surface || 'asphalt';
+    if (runs.length && runs[runs.length - 1].surface === sname) runs[runs.length - 1].to = i;
+    else runs.push({ surface: sname, from: i, to: i });
+  });
+  if (m.track.closed && runs.length > 1 && runs[0].surface === runs[runs.length - 1].surface) { const last = runs.pop(); runs[0].from = last.from; }
+  const list = h('ul', { class: 'runs' }, runs.map((r) => h('li', { class: 'link', onclick: () => select({ kind: 'node', index: r.from }, true) },
+    h('i', { class: 'swatch', style: `background:${surfaceOf(m, r.surface).color}` }), `${SURFACES[r.surface]?.label || r.surface}: nodes ${r.from + 1}–${r.to + 2 > m.track.nodes.length ? 1 : r.to + 2}`)));
+  const table = h('table', { class: 'surfaces' },
+    h('tr', {}, h('th', {}, ''), h('th', { title: 'Cornering and braking grip, 1 = asphalt.' }, 'Grip'), h('th', { title: 'Rolling drag, 1 = asphalt. Dirt is 2.' }, 'Drag'), h('th', { title: 'Off-road tyre sounds.' }, 'Off-road'), h('th', {}, 'Colour')),
+    Object.keys(SURFACES).map((k) => {
+      const sf = surfaceOf(m, k);
+      const put = (field2, v) => set((mm) => { mm.surfaces[k] = { ...(mm.surfaces[k] || {}), [field2]: v }; });
+      const numIn = (f2, step) => { const i = h('input', { type: 'number', step, min: 0, max: 10, value: sf[f2] }); i.addEventListener('change', () => { const v = parseFloat(i.value); if (!isNaN(v)) put(f2, v); }); return i; };
+      const off = h('input', { type: 'checkbox' }); off.checked = sf.offroad; off.addEventListener('change', () => put('offroad', off.checked));
+      const col = h('input', { type: 'color', value: sf.color }); col.addEventListener('change', () => put('color', col.value));
+      return h('tr', {}, h('td', {}, SURFACES[k].label), h('td', {}, numIn('grip', 0.05)), h('td', {}, numIn('resistance', 0.1)), h('td', {}, off), h('td', {}, col));
+    }));
+  return section('Surfaces',
+    h('p', { class: 'muted' }, 'Each section of road (node to node) has a surface: set it on a node, or paint the road with the Terrain tool (6) → Paint. The values are the game\'s own for its maps.'),
+    list, table,
+    h('div', { class: 'buttons' },
+      btn('All asphalt', () => set((mm) => mm.track.nodes.forEach((n) => { n.surface = 'asphalt'; }))),
+      Object.keys(m.surfaces || {}).length ? btn('Reset values', () => set((mm) => { mm.surfaces = {}; })) : null));
 }
 
 function scaleTrack(k) {
@@ -550,6 +772,52 @@ function aiPanel(m) {
   return out;
 }
 
+function terrainPanel(m) {
+  const t = m.environment.terrain;
+  const local = (label, key, opts) => {   // brush settings: not part of the map
+    const r = h('input', { type: 'range', min: opts.min, max: opts.max, step: opts.step || 1, value: key.get() });
+    const out = h('small', {}, `${key.get()}${opts.unit || ''}`);
+    r.addEventListener('input', () => { key.set(parseFloat(r.value)); out.textContent = `${r.value}${opts.unit || ''}`; });
+    return row(label, h('span', { class: 'slider' }, r, out), opts.title);
+  };
+  const out = [section('Terrain',
+    h('p', { class: 'muted' }, 'Hills, valleys and banks to build the track into. Sculpt with the Terrain tool (6). Cars drive on it in the game, with the grip of whatever it is painted.'),
+    check('Terrain', () => t.on, (mm, v) => {
+      const tt = mm.environment.terrain;
+      tt.on = v;
+      if (v && !tt.heights) { const a = terrainAroundTrack(mm); Object.assign(tt, a); }
+      setTimeout(renderPanel);   // the brush and shaping sections appear or go
+    }, 'Off: the flat ground only.'))];
+  if (!t.on) return out;
+  const modeBtns = h('div', { class: 'buttons brushes' }, BRUSHES.map(([mode, label]) => btn(label, () => { setBrush(mode); if (tool !== 'terrain') setTool('terrain'); }, mode === brush.mode && tool === 'terrain' ? 'on' : '')));
+  const paintSel = h('select', {}, surfaceOptions().map(([k, l]) => h('option', { value: k }, l)));
+  paintSel.value = brush.surface;
+  paintSel.addEventListener('change', () => { brush.surface = paintSel.value; status(); });
+  out.push(section('Brush',
+    modeBtns,
+    local('Size', { get: () => brush.radius, set: (v) => { brush.radius = v; } }, { min: 4, max: 300, unit: ' m', title: '[ and ] change it too.' }),
+    local('Strength', { get: () => brush.strength, set: (v) => { brush.strength = v; } }, { min: 0.05, max: 1, step: 0.05 }),
+    row('Paint with', paintSel, 'Painting the road changes that section\'s surface; painting the terrain changes its patch.'),
+    h('p', { class: 'muted' }, 'Raise / Lower: hold and drag (Shift does the opposite). Flatten: levels to the height where you first click. Smooth: rounds off steps.')));
+  out.push(section('Shape it',
+    local('Hill height', { get: () => brush.hills.height, set: (v) => { brush.hills.height = v; } }, { min: 2, max: 150, unit: ' m' }),
+    local('Hill spread', { get: () => brush.hills.scale, set: (v) => { brush.hills.scale = v; } }, { min: 40, max: 800, step: 10, unit: ' m' }),
+    h('div', { class: 'buttons' },
+      btn('Make hills', () => terrainOp((f) => { brush.hills.seed = (brush.hills.seed * 16807) % 2147483647; f.hills(brush.hills.height, brush.hills.scale, brush.hills.seed); f.fitToRoad(road, brush.blend); }), 'primary'),
+      btn('Fit to road', () => terrainOp((f) => f.fitToRoad(road, brush.blend))),
+      btn('Flatten all', () => terrainOp((f) => f.h.fill(0))),
+      btn('Unpaint all', () => terrainOp((f) => f.paint.fill(0))),
+      btn('Objects onto the terrain', objectsOntoTerrain)),
+    local('Fit blend', { get: () => brush.blend, set: (v) => { brush.blend = v; } }, { min: 4, max: 120, unit: ' m', title: 'Fit to road: how far from the road the ground blends back into the hills.' }),
+    h('p', { class: 'muted' }, 'Fit to road lays the ground just under the road and its kerbs, and eases back to the hills either side. Make hills fits the road too. Where roads cross, it fits the lower one, so bridges stay clear.')));
+  out.push(section('Area',
+    slider('Size', () => t.size, (mm, v) => reshapeTerrain(mm, v, mm.environment.terrain.res, mm.environment.terrain.cx, mm.environment.terrain.cz), { min: 200, max: 6000, step: 100, unit: 'm', title: 'The side of the square. Shrinking it cuts off what is outside.' }),
+    choice('Detail', [[64, 'Low (64)'], [128, 'Medium (128)'], [256, 'High (256)']], () => String(t.res), (mm, v) => reshapeTerrain(mm, mm.environment.terrain.size, parseInt(v), mm.environment.terrain.cx, mm.environment.terrain.cz), 'Cells across. More is finer, but a bigger map.json and more for the game to build.'),
+    h('p', { class: 'muted' }, `One cell is ${(t.size / t.res).toFixed(1)} m.`),
+    h('div', { class: 'buttons' }, btn('Centre on the track', () => set((mm) => { const a = terrainAroundTrack(mm); reshapeTerrain(mm, Math.max(a.size, mm.environment.terrain.size), mm.environment.terrain.res, a.cx, a.cz); })))));
+  return out;
+}
+
 function worldPanel(m) {
   const e = m.environment;
   const audioName = store.audio ? store.audio.name : e.music;
@@ -576,6 +844,7 @@ function worldPanel(m) {
     section('Ground',
       check('Ground', () => e.ground.visible, (mm, v) => { mm.environment.ground.visible = v; }, 'Off: nothing under the road. Cars that fall off reset.'),
       color('Colour', () => e.ground.color, (mm, v) => { mm.environment.ground.color = v; }),
+      choice('Surface', surfaceOptions(), () => e.ground.surface || 'grass', (mm, v) => { mm.environment.ground.surface = v; }, 'How it drives, if cars get onto it.'),
       slider('Size', () => e.ground.size, (mm, v) => { mm.environment.ground.size = v; }, { min: 200, max: 10000, step: 50, unit: 'm' }),
       num('Height', () => e.ground.y, (mm, v) => { mm.environment.ground.y = v; }, { step: 0.5, unit: 'm' })),
     section('Music',
@@ -662,7 +931,7 @@ function startDrive() {
   status();
 }
 drive.onStop = () => { vp.frame(road); status(); };
-vp.onFrame = (dt) => drive.update(dt);
+vp.onFrame = (dt) => { drive.update(dt); if (stroke) applyBrush(Math.min(dt, 0.05)); };
 
 // Main tabs: 3D, Code, map.json, Help.
 function showTab(t) {

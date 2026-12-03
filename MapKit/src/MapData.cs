@@ -26,6 +26,8 @@ namespace HalfGripMapKit
 		public readonly TrackData Track = new TrackData();
 		public readonly AiData Ai = new AiData();
 		public readonly List<Prop> Props = new List<Prop>();
+		public readonly Dictionary<string, Surface> Surfaces = Surface.Presets();
+		public readonly MapTerrain Terrain = new MapTerrain();
 		public Dictionary<string, object> Custom = new Dictionary<string, object>();
 
 		public sealed class EnvData
@@ -34,6 +36,7 @@ namespace HalfGripMapKit
 			public float GroundSize = 3000f;
 			public float GroundY = 0f;
 			public Color GroundColor = Hex("#5c6645");
+			public string GroundSurface = "grass";
 			public string Weather = "clear";   // clear, rain, snow, ash
 			public bool Fog = true;
 			public Color FogColor = Hex("#9ea8b3");
@@ -55,6 +58,7 @@ namespace HalfGripMapKit
 			public float Bank;          // degrees, + drops the right edge
 			public string L = "kerb";   // edge on the left of the road from this node to the next
 			public string R = "kerb";
+			public string Surface = "asphalt";   // the road from this node to the next
 		}
 
 		public sealed class TrackData
@@ -89,6 +93,55 @@ namespace HalfGripMapKit
 			public float HeightWeight = 3f;    // heights count this many times over finding the nearest point of the path
 			public List<Node> Custom;          // a hand-drawn AI path, or null to follow the road
 			public readonly List<Zone> Zones = new List<Zone>();
+		}
+
+		/// <summary>
+		/// A heightmap: <see cref="Res"/> x <see cref="Res"/> cells over a square <see cref="Size"/> m wide centred on (CX, CZ). Heights are
+		/// one per corner, (Res+1)^2 of them, row by row from -Z to +Z, each from -X to +X; paint is one surface per cell.
+		/// </summary>
+		public sealed class MapTerrain
+		{
+			public bool On;
+			public float Size = 2000f;
+			public int Res = 128;
+			public float CX;
+			public float CZ;
+			public float[] Heights;          // metres above the ground's height
+			public byte[] Paint;             // an index into SurfaceNames
+			public List<string> SurfaceNames = new List<string> { "grass" };
+
+			public float Cell => Size / Res;
+
+			/// <summary>The terrain's height at (x, z), bilinear between its corners; null off the terrain.</summary>
+			public float? HeightAt(float x, float z, float groundY)
+			{
+				if (!On || Heights == null)
+				{
+					return null;
+				}
+				float u = (x - (CX - Size * 0.5f)) / Cell, v = (z - (CZ - Size * 0.5f)) / Cell;
+				if (u < 0f || v < 0f || u > Res || v > Res)
+				{
+					return null;
+				}
+				int i = Mathf.Min(Res - 1, (int)u), j = Mathf.Min(Res - 1, (int)v);
+				float fu = u - i, fv = v - j;
+				int n = Res + 1;
+				float h00 = Heights[j * n + i], h10 = Heights[j * n + i + 1], h01 = Heights[(j + 1) * n + i], h11 = Heights[(j + 1) * n + i + 1];
+				return groundY + Mathf.Lerp(Mathf.Lerp(h00, h10, fu), Mathf.Lerp(h01, h11, fu), fv);
+			}
+		}
+
+		/// <summary>The surface of that name, or asphalt.</summary>
+		public Surface SurfaceOf(string name)
+		{
+			return name != null && Surfaces.TryGetValue(name, out Surface s) ? s : Surfaces["asphalt"];
+		}
+
+		/// <summary>The highest ground under (x, z): the terrain, or the flat ground.</summary>
+		public float GroundAt(float x, float z)
+		{
+			return Terrain.HeightAt(x, z, Env.GroundY) ?? Env.GroundY;
 		}
 
 		public sealed class Prop
@@ -145,6 +198,7 @@ namespace HalfGripMapKit
 			e.GroundSize = Mathf.Clamp(Json.Num(ground, "size", e.GroundSize), 50f, 20000f);
 			e.GroundY = Json.Num(ground, "y", e.GroundY);
 			e.GroundColor = Json.Color(ground, "color", e.GroundColor);
+			e.GroundSurface = Json.Str(ground, "surface", e.GroundSurface).ToLowerInvariant();
 			e.Weather = Json.Str(env, "weather", e.Weather).ToLowerInvariant();
 			Dictionary<string, object> fog = Json.Obj(env, "fog");
 			e.Fog = Json.Bool(fog, "on", e.Fog);
@@ -159,6 +213,28 @@ namespace HalfGripMapKit
 			e.Headlights = Json.Bool(env, "headlights", e.Headlights);
 			e.Grip = Mathf.Clamp(Json.Num(env, "grip", e.Grip), 0.2f, 2f);
 			e.Music = Json.Str(env, "music", e.Music);
+
+			// Surfaces: the presets, changed or added to by the map.
+			foreach (KeyValuePair<string, object> kv in Json.Obj(o, "surfaces"))
+			{
+				if (!(kv.Value is Dictionary<string, object> d))
+				{
+					continue;
+				}
+				string key = kv.Key.ToLowerInvariant();
+				Surface baseline = m.Surfaces.TryGetValue(key, out Surface known) ? known : m.Surfaces["asphalt"];
+				m.Surfaces[key] = new Surface
+				{
+					Name = key,
+					Grip = Mathf.Clamp(Json.Num(d, "grip", baseline.Grip), 0.05f, 2f),
+					Resistance = Mathf.Clamp(Json.Num(d, "resistance", baseline.Resistance), 0f, 10f),
+					Suspension = Mathf.Clamp(Json.Num(d, "suspension", baseline.Suspension), -1f, 1f),
+					Offroad = Json.Bool(d, "offroad", baseline.Offroad),
+					Color = Json.Color(d, "color", baseline.Color),
+				};
+			}
+
+			ReadTerrain(Json.Obj(env, "terrain"), m.Terrain);
 
 			Dictionary<string, object> track = Json.Obj(o, "track");
 			TrackData t = m.Track;
@@ -255,7 +331,58 @@ namespace HalfGripMapKit
 			n.Bank = Mathf.Clamp(Json.Num(d, "bank", 0f), -60f, 60f);
 			n.L = Json.Str(d, "l", n.L).ToLowerInvariant();
 			n.R = Json.Str(d, "r", n.R).ToLowerInvariant();
+			n.Surface = Json.Str(d, "surface", n.Surface).ToLowerInvariant();
 			return n;
+		}
+
+		/// <summary>Heights are base64 little-endian Int16 decimetres; paint base64 bytes. Bad data leaves the terrain flat or unpainted.</summary>
+		private static void ReadTerrain(Dictionary<string, object> d, MapTerrain t)
+		{
+			t.On = Json.Bool(d, "on", false);
+			t.Size = Mathf.Clamp(Json.Num(d, "size", t.Size), 50f, 20000f);
+			t.Res = Mathf.Clamp(Json.Int(d, "res", t.Res), 2, 512);
+			t.CX = Json.Num(d, "cx", 0f);
+			t.CZ = Json.Num(d, "cz", 0f);
+			List<string> names = new List<string>();
+			foreach (object n in Json.List(d, "surfaces"))
+			{
+				if (n is string s)
+				{
+					names.Add(s.ToLowerInvariant());
+				}
+			}
+			if (names.Count > 0)
+			{
+				t.SurfaceNames = names;
+			}
+			int corners = (t.Res + 1) * (t.Res + 1);
+			t.Heights = new float[corners];
+			try
+			{
+				byte[] raw = Convert.FromBase64String(Json.Str(d, "heights", ""));
+				if (raw.Length == corners * 2)
+				{
+					for (int i = 0; i < corners; i++)
+					{
+						t.Heights[i] = (short)(raw[i * 2] | (raw[i * 2 + 1] << 8)) * 0.1f;
+					}
+				}
+			}
+			catch (FormatException)
+			{
+			}
+			t.Paint = new byte[t.Res * t.Res];
+			try
+			{
+				byte[] raw = Convert.FromBase64String(Json.Str(d, "paint", ""));
+				if (raw.Length == t.Paint.Length)
+				{
+					t.Paint = raw;
+				}
+			}
+			catch (FormatException)
+			{
+			}
 		}
 
 		private static Color Hex(string html)

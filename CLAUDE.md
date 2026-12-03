@@ -11,6 +11,10 @@ Each exported map is a mod folder of its own (`mod.json` requiring `mapkit`, `ma
 - `MapKit/src/Curve.cs` and `editor/js/curve.js` must stay the same sums (distances along the road are shared). Likewise the
   geometry in `TrackMesh.cs`/`Props.cs` and `editor/js/preview.js`, and the defaults in `MapData.cs` and `editor/js/model.js`.
   docs/FORMAT.md lists every field.
+- Surfaces: the preset table is in both `MapKit/src/Surfaces.cs` and `editor/js/model.js` (`SURFACES`); values are the game's own
+  maps' `HandlingModifier`s (read from its scenes), ice is ours. Each surface's colliders get a `HandlingModifier`.
+- Terrain: `heights` base64 Int16 LE decimetres, `(res+1)^2`; `paint` base64 bytes `res^2`. Read in `MapData.ReadTerrain`, built by
+  `TerrainMesh.cs`; editor side `editor/js/terrain.js` (`Field`). Cell diagonal (i,j)-(i+1,j+1) in both.
 - Coordinates in map.json are Unity's. The editor mirrors z for three.js (`toThree`/`fromThree`); Euler (x,y,z) degrees ->
   three.js `(-x, -y, z)` order `YXZ`.
 - HalfGripTools compiles each mod only against the game, BepInEx, Harmony and itself, never other mods: map code cannot reference

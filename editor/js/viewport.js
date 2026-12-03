@@ -38,7 +38,7 @@ export class Viewport {
     this.scene.add(this.grid);
 
     this.layers = {};
-    for (const name of ['ground', 'track', 'props', 'zones', 'ai', 'handles', 'marks', 'drive']) {
+    for (const name of ['ground', 'terrain', 'track', 'props', 'zones', 'ai', 'handles', 'marks', 'drive']) {
       const g = new THREE.Group(); g.name = name; this.layers[name] = g; this.scene.add(g);
     }
 
@@ -95,9 +95,9 @@ export class Viewport {
     this.grid.position.y = e.ground.y + 0.02;
   }
 
-  buildTrack(map, road) {
+  buildTrack(map, road, groundAt) {
     this.clear('track'); this.clear('ground');
-    const built = buildTrack(map, road);
+    const built = buildTrack(map, road, groundAt);
     this.layers.track.add(built.group);
     const ground = buildGround(map, road);
     this.layers.ground.add(ground);
@@ -111,10 +111,32 @@ export class Viewport {
     this.propObjects = map.objects.map((p, i) => { const o = buildProp(p, i); this.layers.props.add(o); return o; });
   }
 
+  // The terrain mesh (built and kept up to date by the Field in terrain.js), or nothing.
+  setTerrain(mesh) {
+    for (const c of [...this.layers.terrain.children]) { this.layers.terrain.remove(c); if (c !== mesh && c.geometry) c.geometry.dispose(); }
+    this.terrainMesh = mesh || null;
+    if (mesh) { mesh.userData.surface = 'terrain'; this.layers.terrain.add(mesh); }
+  }
+
+  // The ring that shows the terrain brush.
+  brush(p, radius) {
+    if (!this.brushRing) {
+      const pts = [];
+      for (let k = 0; k <= 64; k++) pts.push(new THREE.Vector3(Math.cos(k / 64 * Math.PI * 2), 0, Math.sin(k / 64 * Math.PI * 2)));
+      this.brushRing = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: '#ffdd33', depthTest: false, transparent: true }));
+      this.brushRing.renderOrder = 20;
+      this.scene.add(this.brushRing);
+    }
+    this.brushRing.visible = !!p;
+    if (p) { this.brushRing.position.copy(p).add(new THREE.Vector3(0, 0.5, 0)); this.brushRing.scale.set(radius, 1, radius); }
+  }
+
   // Solid things for test drive: what a car stands on, and what it bounces off.
   solids(map) {
     const props = (this.propObjects || []).filter((o, i) => SOLID_TYPES.has(map.objects[i].type) && map.objects[i].solid !== false);
-    return { floor: [...this.drivable, ...props], walls: [...this.trackWalls, ...props] };
+    const floor = [...this.drivable, ...props];
+    if (this.terrainMesh) floor.push(this.terrainMesh);
+    return { floor, walls: [...this.trackWalls, ...props] };
   }
 
   buildHandles(map, road, sel) {

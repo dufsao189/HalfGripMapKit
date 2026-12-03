@@ -46,13 +46,30 @@ curve (see *The curve* below).
 | `grip` | `1` | Tyre grip for everyone (0.2-2). |
 | `music` | `""` | An `.ogg` (or `.wav`) in the map's folder, played instead of the race songs. |
 | `ground.visible` / `size` / `y` / `color` | `true`, `3000`, `0`, `#5c6645` | A flat square of ground centred under the track. |
+| `ground.surface` | `"grass"` | How the flat ground drives (see [surfaces](#surfaces)). |
+| `terrain` | off | Sculpted ground: see [terrain](#terrain). |
+
+### terrain
+
+| Field | Default | |
+|---|---|---|
+| `on` | `false` | |
+| `size` | `2000` | Side of the square, in metres. |
+| `res` | `128` | Cells across (2-512). One cell is `size / res` metres. |
+| `cx` / `cz` | `0`, `0` | Its centre. |
+| `heights` | `""` | `(res+1)²` corner heights, row by row from -Z to +Z, each row -X to +X: base64 of little-endian Int16, in decimetres above `ground.y`. Empty or the wrong length: flat. |
+| `paint` | `""` | `res²` cells, same order: base64 bytes, each an index into `surfaces`. Empty: all `surfaces[0]`. |
+| `surfaces` | `["grass","dirt","hardpack","snow","asphalt","ice"]` | The surfaces the paint indexes. |
+
+Each cell is two triangles split from corner (i, j) to (i+1, j+1). The flat ground, if on, sits 0.3 m lower so the two never
+flicker. Every painted surface becomes its own mesh with that surface's handling.
 
 ## track
 
 | Field | Default | |
 |---|---|---|
 | `closed` | `true` | Races are laps: leave it closed. |
-| `nodes` | | At least 3. Each: `p` `[x,y,z]`, `w` half width (`12`), `bank` degrees (`0`; + drops the right edge), `l` / `r` the edge on each side from this node to the next (`"kerb"`). |
+| `nodes` | | At least 3. Each: `p` `[x,y,z]`, `w` half width (`12`), `bank` degrees (`0`; + drops the right edge), `l` / `r` the edge on each side from this node to the next (`"kerb"`), `surface` the road from this node to the next (`"asphalt"`, see [surfaces](#surfaces)). |
 | `start` | `0` | The start line, along the road. The grid is behind it, the player at the back. |
 | `thickness` | `0.8` | Of the road slab. |
 | `centerLine` | `true` | Dashed line. |
@@ -67,6 +84,26 @@ walls count as walls to the game.
 The road runs through the nodes as a centripetal (alpha 0.5) Catmull-Rom spline. Each span between two nodes is cut into
 `max(2, ceil(span length / 2))` samples; width and banking are eased between the two nodes with smoothstep. For an open track the
 ends are extended by mirroring. `MapKit/src/Curve.cs` and `editor/js/curve.js` are the same code.
+
+## surfaces
+
+What cars drive on. Every road section, the ground and each painted patch of terrain gets the game's own `HandlingModifier` with
+these values (the presets are the game's own maps' values; ice is MapKit's):
+
+| Name | grip | resistance | suspension | offroad |
+|---|---|---|---|---|
+| `asphalt` | 1 | 1 | 0.1 | no |
+| `dirt` | 0.7 | 2 | 0.1 | yes |
+| `grass` | 0.8 | 1.1 | -0.02 | yes |
+| `snow` | 0.7 | 1 | -0.12 | yes |
+| `hardpack` | 0.9 | 0.3 | -0.1 | yes |
+| `ice` | 0.45 | 0.9 | -0.1 | no |
+
+`grip` scales cornering and braking grip, `resistance` rolling drag, `suspension` the ride height, and `offroad` plays the off-road
+tyre sounds. The top-level `"surfaces"` object changes any of them for the map, and may add new names:
+`"surfaces": { "ice": { "grip": 0.3 }, "mud": { "grip": 0.6, "resistance": 3, "offroad": true, "color": "#4a3a2a" } }`.
+Anything not given is asphalt's (or the preset's). The bots plan with a section's grip (at most 1), so they brake earlier on it.
+Road sections that are not asphalt take the surface's colour and have no centre line.
 
 ## ai
 

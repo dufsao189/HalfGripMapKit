@@ -2,6 +2,7 @@
 // estimate of the line and speeds they will drive. The game bakes its own racing line from the same waypoints (a taut string through
 // the room either side, then a speed plan from curvature and grip); this is a simpler copy of that idea, for seeing where the AI will
 // brake, not a promise of what it will do.
+import { surfaceOf } from './model.js';
 import { Curve, V } from './curve.js';
 
 export const GRAVITY = 19.62;     // the game's gravity
@@ -13,8 +14,14 @@ export function aiCurve(map, road) {
   return { curve: road, custom: false };
 }
 
+// The grip the bots plan with at s: the road section's surface (as MapKit's GripAt), less any slow zone.
 export function zoneAt(map, road, s) {
   let grip = 1, jump = false;
+  if (road.count > 1) {
+    const [i] = road.locate(s);
+    const node = map.track.nodes[road.Seg[i]];
+    if (node) grip = Math.min(1, surfaceOf(map, node.surface || 'asphalt').grip);
+  }
   for (const z of map.ai.zones) {
     if (within(road, s, z.from, z.to)) { grip = Math.min(grip, z.grip); jump = jump || z.jump; }
   }

@@ -48,7 +48,9 @@
     <button data-tool="ai" title="Edit a hand-drawn AI path (3)"><i>◇</i>AI path</button>
     <button data-tool="props" title="Place objects (4)"><i>▲</i>Objects</button>
     <button data-tool="zones" title="Mark AI zones on the road (5)"><i>▭</i>Zones</button>
+    <button data-tool="terrain" title="Sculpt and paint the terrain, paint road surfaces (6)"><i>⛰</i>Terrain</button>
     <div id="palette" hidden></div>
+    <div id="brushes" hidden></div>
   </aside>
 
   <section class="tab-page on" id="tab-3d">
@@ -76,6 +78,8 @@
         <li><b>Start line</b>: Track panel, or select a node and press <i>Start line here</i>. The grid (white slots) sits behind it.</li>
         <li><b>Objects (4)</b>: pick a shape and click. Ramps and signs face down the road. <kbd>W</kbd> move, <kbd>E</kbd> rotate, <kbd>R</kbd> resize, <kbd>Ctrl+D</kbd> duplicate. Give an object a name if your script needs it.</li>
         <li><b>AI</b>: the bots follow the road less a margin, or a path you draw (AI panel → <i>Draw my own path</i>, then the AI path tool). The coloured line estimates their speed: red is braking. Add <b>zones (5)</b> where they come in too hot (less grip: they brake earlier) and over jumps (they don't slow for the crest, and random drops never land there).</li>
+        <li><b>Surfaces</b>: each stretch of road (node to node) can be asphalt, dirt, grass, snow, hardpack or ice, with the game's own grip and tyre sounds for each. Set it on a node, or paint the road with the Terrain tool's <i>Paint</i> brush. Track panel → Surfaces lists the sections and lets you change how each surface drives.</li>
+        <li><b>Terrain (6)</b>: turn it on in the Terrain panel, then <i>Make hills</i> or sculpt it yourself: Raise, Lower (or Shift), Smooth, Flatten, and Paint it with any surface. <kbd>[</kbd> <kbd>]</kbd> brush size. <i>Fit to road</i> lays the ground under the road and blends it into the hills; where roads cross it clears under the bridge. <i>Objects onto the terrain</i> puts trees and rocks back on the ground.</li>
         <li><b>World</b>: weather, fog, light, ground, and your own music (.ogg).</li>
         <li><b>Check</b>: fix what it lists. Bridges need 9 m of clearance; bends tighter than the road is wide fold over themselves.</li>
         <li><b>Test run (P)</b>: push a marker round to check the flow and the jumps. It is a rough editor tool, not the game's handling.</li>
@@ -115,6 +119,7 @@
       <button data-panel="map">Map</button>
       <button data-panel="track">Track</button>
       <button data-panel="ai">AI</button>
+      <button data-panel="terrain">Terrain</button>
       <button data-panel="world">World</button>
       <button data-panel="check">Check</button>
     </nav>

@@ -2,7 +2,8 @@
 
 Make your own race maps for **Half Grip**, no Unity needed.
 
-- **The editor** runs in your browser: lay out a road in 3D, with hills, bridges, banking, kerbs, barriers and walls. Then place
+- **The editor** runs in your browser: lay out a road in 3D, with hills, bridges, banking, kerbs, barriers and walls. Make it
+  change surface as it goes (asphalt, dirt, grass, snow, hardpack, ice), and sculpt and paint terrain round it. Then place
   ramps, signs, trees, rocks, lights, the game's explosive barrels and wrecks. Check the AI's path and speeds, mark zones where the
   bots should brake or jump, and push a marker round to test the flow. Export gives you a mod to install.
 - **MapKit** is a HalfGripTools mod. Install it once and it builds every MapKit map in the game. Maps turn up on the run map like the

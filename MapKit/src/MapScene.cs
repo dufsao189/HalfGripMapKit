@@ -79,9 +79,11 @@ namespace HalfGripMapKit
 			return false;
 		}
 
+		/// <summary>The grip the bots plan with at s: the road section's surface, less any slow zone.</summary>
 		private static float GripAt(float s)
 		{
-			float grip = 1f;
+			int i = road.Locate(s, out _);
+			float grip = Mathf.Min(1f, active.Data.SurfaceOf(active.Data.Track.Nodes[road.Seg[i]].Surface).Grip);
 			foreach (MapData.Zone z in active.Data.Ai.Zones)
 			{
 				if (Within(s, z.From, z.To))
@@ -227,10 +229,16 @@ namespace HalfGripMapKit
 				Mod.Log.LogWarning(map.DisplayName + ": the track is not a closed loop. The lap line still runs from its end straight back to its start.");
 			}
 			botCurve = map.Ai.Custom != null ? Curve.Build(map.Ai.Custom, true) : road;
-			Floor = Mathf.Min(map.Env.GroundY, road.P.Min(p => p.y)) - 30f;
+			float lowest = map.Env.GroundY;
+			if (map.Terrain.On && map.Terrain.Heights != null)
+			{
+				lowest = Mathf.Min(lowest, map.Env.GroundY + map.Terrain.Heights.Min());
+			}
+			Floor = Mathf.Min(lowest, road.P.Min(p => p.y)) - 30f;
 
 			Kit kit = new Kit();
 			TrackMesh.Build(kit, map, road);
+			TerrainMesh.Build(kit, map);
 			List<ResetSpot> resets = new List<ResetSpot>();
 			Props.Build(kit, map, resets);
 
@@ -266,6 +274,7 @@ namespace HalfGripMapKit
 				if (batch.Collide)
 				{
 					go.AddComponent<MeshCollider>().sharedMesh = mesh;
+					batch.Surface?.Apply(go);
 				}
 				if (batch.Wall)
 				{

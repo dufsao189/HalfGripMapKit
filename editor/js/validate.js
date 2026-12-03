@@ -3,7 +3,8 @@
 import { V } from './curve.js';
 import { within } from './ai.js';
 
-export function validate(map, road, meta) {
+// groundAt(x, z): the terrain's height there, or null off it (null when the map has no terrain).
+export function validate(map, road, meta, groundAt = null) {
   const out = [];
   const err = (msg, at = {}) => out.push({ level: 'error', msg, ...at });
   const warn = (msg, at = {}) => out.push({ level: 'warn', msg, ...at });
@@ -92,6 +93,24 @@ export function validate(map, road, meta) {
     if (d < road.widthAt(s) && Math.abs(o.p[1] - q[1]) < 4 && within(road, s, gridS0, gridS1)) warn(`${o.name || o.type} ${i + 1} is on the starting grid.`, { prop: i });
   });
   if (map.objects.length > 2000) warn(`${map.objects.length} objects: the frame rate may suffer. Named objects each become their own game object.`);
+  // Terrain over the road (it would be a wall across it) or under a bridge.
+  if (groundAt) {
+    let buried = null, offTerrain = 0;
+    const end = road.end;
+    for (let s = 0; s < end; s += 6) {
+      const p = road.pointAt(s), r = road.rightAt(s), w = road.widthAt(s);
+      for (const o of [-w * 0.8, 0, w * 0.8]) {
+        const x = p[0] + r[0] * o, z = p[2] + r[2] * o, y = p[1] + r[1] * o;
+        const g = groundAt(x, z);
+        if (g == null) { offTerrain++; continue; }
+        if (g > y + 0.4 && buried == null) buried = s;
+      }
+    }
+    if (buried != null) err(`The terrain comes up through the road near ${buried.toFixed(0)} m. Terrain panel → Fit to road, or lower it there.`, { s: buried });
+    if (offTerrain > 0) info('Part of the road is off the edge of the terrain (Terrain panel → Centre on the track, or make it bigger).');
+  }
+  for (const n of nodes) if (n.surface === 'ice') { info('Some road is ice: the bots brake for it too, but expect them to slide.'); break; }
+
   if (map.environment.music && !/\.(ogg|wav)$/i.test(map.environment.music)) err('Music must be an .ogg (or .wav) file.');
 
   if (!out.some((o) => o.level !== 'info')) info('No problems found.');
