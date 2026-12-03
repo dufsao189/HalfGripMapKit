@@ -63,7 +63,7 @@ function rebuild(what = 'all') {
   aiTimer = setTimeout(() => {
     analysis = analyse(m, road);
     vp.buildAi(m, road, analysis);
-    issues = validate(m, road, store.meta, field ? (x, z) => field.heightAt(x, z) : null);
+    issues = validate(m, road, { ...store.meta, hasCode: !!store.code.trim() }, field ? (x, z) => field.heightAt(x, z) : null);
     status();
     if (panel === 'ai' || panel === 'check') renderPanel();
   }, dragging ? 120 : 30);
@@ -745,9 +745,9 @@ function mapPanel(m) {
     section('Code',
       h('p', { class: 'muted' }, store.code.trim() ? 'This map has its own code (src/Custom.cs). Edit it in the Code tab.' : 'Maps work without code. To make things move, react to laps or patch the game, add a script.'),
       h('div', { class: 'buttons' },
-        store.code.trim() ? btn('Open code', () => showTab('code')) : btn('Add a script', () => { store.code = customTemplate(store.meta, m); store.scheduleSave(); code.load(); showTab('code'); renderPanel(); }))),
+        store.code.trim() ? btn('Open code', () => showTab('code')) : btn('Add a script', () => { store.code = customTemplate(store.meta, m); store.scheduleSave(); code.load(); showTab('code'); rebuild(); }))),
     section('Custom data',
-      h('p', { class: 'muted' }, 'Any JSON your script wants (map["custom"] in OnBuild).'),
+      h('p', { class: 'muted' }, store.code.trim() ? 'Any JSON your script wants (map["custom"] in OnBuild).' : 'Any JSON for your script (map["custom"] in OnBuild). It does nothing on its own: the map needs a script to read it (Add a script, above).'),
       jsonArea(() => m.custom, (mm, v) => { mm.custom = v; })),
   ];
 }
@@ -1084,6 +1084,7 @@ $('#btn-json').addEventListener('click', () => download(new Blob([toJson(store.m
 $('#btn-undo').addEventListener('click', () => store.undo());
 $('#btn-redo').addEventListener('click', () => store.redo());
 $('#btn-drive').addEventListener('click', startDrive);
+const SCRIPTED_EXAMPLES = new Set(['canyon']);
 $('#examples').addEventListener('change', async (e) => {
   const name = e.target.value;
   e.target.value = '';
@@ -1092,7 +1093,9 @@ $('#examples').addEventListener('change', async (e) => {
   try {
     const m = normalize(await (await fetch(`examples/${name}.json`)).json());
     m.author = '';   // the example's author is not yours: exports would carry it
-    store.replace(m, newMeta(m.name), '');
+    const meta = newMeta(m.name);
+    // Examples that show off scripting come with the script (the template, which spins the "Spinner" objects).
+    store.replace(m, meta, SCRIPTED_EXAMPLES.has(name) ? customTemplate(meta, m) : '');
     vp.frame(new Curve(m.track.nodes, m.track.closed));
   } catch (err) { toast('Could not load the example: ' + err.message); }
 });

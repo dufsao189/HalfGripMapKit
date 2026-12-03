@@ -64,6 +64,8 @@ def canyon():
 
 # editor/examples/figure-eight.json and jump-park.json are not generated: they are the published maps Figure Eight and Jump Park
 # (github.com/dufsao189/HalfGripFigureEight, HalfGripJumpPark), made in the editor. The editor opens Figure Eight on a first visit.
+# examples/CanyonRun/src/Custom.cs (the script that spins its "Spinner" objects) is the editor's template
+# (editor/js/template.js) for id mapkit_canyon, kept in git: this script does not write it.
 EXAMPLES = [("canyon", "CanyonRun", "mapkit_canyon", canyon)]
 
 

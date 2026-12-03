@@ -36,12 +36,15 @@ namespace ${ns}
 		{
 			Log?.LogInfo("${map.name.replace(/"/g, '')} built, lap " + map["length"] + " m");
 
-			// Example: spin every object whose name starts with "Spinner".
+			// Example: spin every object whose name starts with "Spinner" (name objects in the editor), at the speed in the
+			// Map panel's custom data: { "spinSpeed": 30 } is 30 degrees a second. Without it, 45.
+			var custom = (Dictionary<string, object>)map["custom"];
+			float speed = custom.TryGetValue("spinSpeed", out object v) && v is double d ? (float)d : 45f;
 			foreach (Transform child in root.transform)
 			{
 				if (child.name.StartsWith("Spinner"))
 				{
-					child.gameObject.AddComponent<Spin>();
+					child.gameObject.AddComponent<Spin>().DegreesPerSecond = speed;
 				}
 			}
 		}

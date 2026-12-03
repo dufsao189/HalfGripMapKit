@@ -10,7 +10,8 @@ Each exported map is a mod folder of its own (`mod.json` requiring `mapkit`, `ma
   `examples/CanyonRun/`). `editor/examples/figure-eight.json` and `jump-park.json` are the user's published maps (repos
   HalfGripFigureEight, HalfGripJumpPark), copied in by hand with `icon` blanked, not generated. The
   editor opens Figure Eight on a first visit (no autosave yet), renamed "My Figure Eight": the user's wish. Loading an example
-  blanks its author, so exports don't carry it.
+  blanks its author, so exports don't carry it. The canyon example comes with a script (`SCRIPTED_EXAMPLES` in app.js: the
+  template, which spins objects named "Spinner…" at `custom.spinSpeed`); `examples/CanyonRun/src/Custom.cs` is that template, kept in git.
 - `MapKit/src/Curve.cs` and `editor/js/curve.js` must stay the same sums (distances along the road are shared). Likewise the
   geometry in `TrackMesh.cs`/`Props.cs` and `editor/js/preview.js`, and the defaults in `MapData.cs` and `editor/js/model.js`.
   docs/FORMAT.md lists every field.

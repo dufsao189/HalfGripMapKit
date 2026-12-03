@@ -134,6 +134,11 @@ export function validate(map, road, meta, groundAt = null) {
 
   if (map.environment.music && !/\.(ogg|wav)$/i.test(map.environment.music)) err('Music must be an .ogg (or .wav) file.');
 
+  // Things only a script uses, with no script.
+  if (meta && !meta.hasCode) {
+    if (map.custom && Object.keys(map.custom).length) info('The map has custom data but no script, so nothing reads it. Map panel → Add a script.');
+    if (map.objects.some((o) => /^spinner/i.test(o.name || ''))) info('Objects named "Spinner…" only spin with a script. Map panel → Add a script.');
+  }
   if (!out.some((o) => o.level !== 'info')) info('No problems found.');
   return out;
 }
