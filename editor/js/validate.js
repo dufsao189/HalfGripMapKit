@@ -32,7 +32,9 @@ export function validate(map, road, meta, groundAt = null) {
     if (!road.closed && (i < 4 || i >= n - 4)) continue;
     const a = road.P[k], b = road.P[i], c = road.P[j];
     const run = Math.hypot(c[0] - a[0], c[2] - a[2]);
-    if (run > 1) { const sl = Math.abs(c[1] - a[1]) / run; if (sl > worstSlope) { worstSlope = sl; worstSlopeS = road.Cum[i]; } }
+    // Not in a jump zone: a car flies over a steep drop there (a landing slope, the air under a kicker).
+    const flying = map.ai.zones.some((z) => z.jump && within(road, road.Cum[i], z.from, z.to));
+    if (run > 1 && !flying) { const sl = Math.abs(c[1] - a[1]) / run; if (sl > worstSlope) { worstSlope = sl; worstSlopeS = road.Cum[i]; } }
     const radius = turnRadius(a, b, c);
     const seg = road.Seg[i];
     if (radius < road.W[i] * 1.05 && !seen.has(seg)) {
