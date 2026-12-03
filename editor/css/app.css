@@ -106,3 +106,20 @@ table.surfaces td { padding: 2px; }
 table.surfaces input[type=number] { width: 52px; }
 table.surfaces input[type=color] { width: 30px; height: 20px; padding: 0; }
 #panel-tabs { flex-wrap: wrap; }
+
+/* View menu: bottom left of the 3D view */
+#viewmenu { position: absolute; left: 10px; bottom: 10px; z-index: 5; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: 12px; }
+#viewmenu .vm-toggle { background: #0b0d10dd; border: 1px solid var(--line); padding: 4px 10px; border-radius: 6px; }
+#viewmenu .vm-eye { color: var(--accent2); }
+#viewmenu .vm-caret { display: inline-block; transition: transform .15s; color: var(--muted); }
+#viewmenu.open .vm-caret { transform: rotate(180deg); }
+#viewmenu .vm-body { display: none; background: #0b0d10ee; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; max-height: calc(100vh - 180px); overflow-y: auto; min-width: 190px; }
+#viewmenu.open .vm-body { display: block; }
+#viewmenu .vm-group { margin-bottom: 6px; }
+#viewmenu .vm-group b { display: block; color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin: 2px 0 3px; }
+#viewmenu label { display: flex; align-items: center; gap: 4px; padding: 1px 0; cursor: pointer; white-space: nowrap; }
+#viewmenu label:hover { color: #fff; }
+#viewmenu .vm-types { margin-left: 16px; columns: 2; column-gap: 10px; }
+#viewmenu .vm-types.off { opacity: .4; }
+#viewmenu .vm-buttons { display: flex; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
+#viewmenu .vm-buttons button { font-size: 11px; padding: 3px 6px; }

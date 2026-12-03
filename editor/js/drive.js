@@ -37,7 +37,8 @@ export class TestDrive {
     this.place(s, side);
     this.active = true;
     // Only the map itself while driving: no handles, AI lines or zones.
-    for (const n of ['handles', 'marks', 'ai', 'zones']) this.vp.layers[n].visible = false;
+    this.vp.driving = true;
+    this.vp.applyVisibility();
     this.vp.orbit.enabled = false;
     this.vp.tc.detach();
     this.lap = { started: performance.now(), best: null, last: null, prevRel: null, halfway: false, count: 0 };
@@ -64,7 +65,8 @@ export class TestDrive {
     if (!this.active) return;
     this.active = false;
     this.vp.layers.drive.remove(this.car);
-    for (const n of ['handles', 'marks', 'ai', 'zones']) this.vp.layers[n].visible = true;
+    this.vp.driving = false;
+    this.vp.applyVisibility();
     this.vp.orbit.enabled = true;
     this.hud.hidden = true;
     if (this.onStop) this.onStop();

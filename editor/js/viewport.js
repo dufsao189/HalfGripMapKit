@@ -6,6 +6,11 @@ import { buildTrack, buildGround, buildProp, toThree, Tris, mat, LIFT, SOLID_TYP
 import { V } from './curve.js';
 import { within } from './ai.js';
 
+const VIS_KEY = 'halfgrip-mapkit-view-v1';
+const VIS_DEFAULTS = {};
+// The editor's markings, hidden during a test run.
+const EDITOR_ONLY = new Set(['handles', 'aiHandles', 'marks', 'arrows', 'gridSlots', 'aiCorridor', 'aiWaypoints', 'aiLine', 'zones']);
+
 export class Viewport {
   constructor(host) {
     this.host = host;
@@ -38,7 +43,7 @@ export class Viewport {
     this.scene.add(this.grid);
 
     this.layers = {};
-    for (const name of ['ground', 'terrain', 'track', 'props', 'zones', 'ai', 'handles', 'marks', 'drive']) {
+    for (const name of ['ground', 'terrain', 'track', 'props', 'zones', 'aiCorridor', 'aiWaypoints', 'aiLine', 'handles', 'aiHandles', 'marks', 'arrows', 'gridSlots', 'drive']) {
       const g = new THREE.Group(); g.name = name; this.layers[name] = g; this.scene.add(g);
     }
 
@@ -50,7 +55,11 @@ export class Viewport {
     this.raycaster = new THREE.Raycaster();
     this.clock = new THREE.Clock();
     this.onFrame = null;
-    this.show = { ai: true, line: true, zones: true, handles: true, grid: true };
+    // What is shown (the View menu): layer names, plus 'type:<prop type>' for each kind of object. Kept between visits.
+    this.vis = { ...VIS_DEFAULTS };
+    try { Object.assign(this.vis, JSON.parse(localStorage.getItem(VIS_KEY) || '{}')); } catch (e) { /* defaults */ }
+    this.driving = false;   // the test run hides the editor's own markings whatever the menu says
+    this.applyVisibility();
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
     const loop = () => {
@@ -69,6 +78,23 @@ export class Viewport {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  // Shows and hides the layers and objects as `vis` says.
+  applyVisibility() {
+    for (const [name, g] of Object.entries(this.layers)) {
+      if (name === 'drive') continue;
+      const on = this.vis[name] !== false;
+      g.visible = on && !(this.driving && EDITOR_ONLY.has(name));
+    }
+    this.layers.marks.visible = this.layers.handles.visible;   // the stalks under raised nodes go with the nodes
+    (this.propObjects || []).forEach((o, i) => { o.visible = this.vis['type:' + this.propTypes[i]] !== false; });
+  }
+
+  setVisible(key, on) {
+    this.vis[key] = on;
+    try { localStorage.setItem(VIS_KEY, JSON.stringify(this.vis)); } catch (e) { /* private mode */ }
+    this.applyVisibility();
   }
 
   clear(name) {
@@ -109,6 +135,8 @@ export class Viewport {
   buildProps(map) {
     this.clear('props');
     this.propObjects = map.objects.map((p, i) => { const o = buildProp(p, i); this.layers.props.add(o); return o; });
+    this.propTypes = map.objects.map((p) => p.type);
+    this.applyVisibility();
   }
 
   // The terrain mesh (built and kept up to date by the Field in terrain.js), or nothing.
@@ -140,10 +168,9 @@ export class Viewport {
   }
 
   buildHandles(map, road, sel) {
-    this.clear('handles'); this.clear('marks');
+    for (const n of ['handles', 'aiHandles', 'marks', 'arrows', 'gridSlots']) this.clear(n);
     this.nodeHandles = [];
     this.aiHandles = [];
-    if (!this.show.handles) return;
     const nodes = map.track.nodes;
     nodes.forEach((n, i) => {
       const selected = sel && sel.kind === 'node' && sel.index === i;
@@ -169,7 +196,7 @@ export class Viewport {
         m.renderOrder = 10;
         m.position.copy(toThree(n.p)).add(new THREE.Vector3(0, 2.5, 0));
         m.userData = { kind: 'ai', index: i };
-        this.layers.handles.add(m);
+        this.layers.aiHandles.add(m);
         this.aiHandles.push(m);
       });
     }
@@ -182,7 +209,7 @@ export class Viewport {
       arrows.tri(V.add(p, V.mul(f, 4)), V.add(V.sub(p, V.mul(f, 2)), V.mul(r, w)), V.sub(V.sub(p, V.mul(f, 2)), V.mul(r, w)), [0, 1, 0]);
     }
     const am = new THREE.Mesh(arrows.geometry(), mat('#ffe066', { unlit: true, opacity: 0.85 }));
-    this.layers.marks.add(am);
+    this.layers.arrows.add(am);
     const slots = new Tris();
     const start = map.track.start;
     for (let n = 0; n < 6; n++) {
@@ -191,12 +218,12 @@ export class Viewport {
       const c = (a, b) => V.add(V.add(p, V.mul(f, a)), V.mul(r, b));
       slots.quad(c(-4.6, -1.8), c(4.6, -1.8), c(4.6, 1.8), c(-4.6, 1.8), [0, 1, 0]);
     }
-    this.layers.marks.add(new THREE.Mesh(slots.geometry(), mat('#ffffff', { unlit: true, opacity: 0.35 })));
+    this.layers.gridSlots.add(new THREE.Mesh(slots.geometry(), mat('#ffffff', { unlit: true, opacity: 0.35 })));
   }
 
   buildAi(map, road, analysis) {
-    this.clear('ai');
-    if (!analysis || !this.show.ai) return;
+    for (const n of ['aiCorridor', 'aiWaypoints', 'aiLine']) this.clear(n);
+    if (!analysis) return;
     const up = new THREE.Vector3(0, 0.5, 0);
     // Corridor: the room either side of the AI path.
     const { curve, custom } = analysis;
@@ -210,7 +237,7 @@ export class Viewport {
     for (const pts of [left, right]) {
       const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), edge);
       l.computeLineDistances();
-      this.layers.ai.add(l);
+      this.layers.aiCorridor.add(l);
     }
     // Waypoints.
     const wp = new THREE.Group();
@@ -219,9 +246,9 @@ export class Viewport {
       d.position.copy(toThree(w.p)).add(up);
       wp.add(d);
     }
-    this.layers.ai.add(wp);
+    this.layers.aiWaypoints.add(wp);
     // Racing line coloured by speed: red slow, yellow, green fast.
-    if (this.show.line) {
+    {
       const pts = [], cols = [];
       const n = analysis.line.length;
       for (let i = 0; i <= n; i++) {
@@ -233,13 +260,13 @@ export class Viewport {
       }
       const g = new THREE.BufferGeometry().setFromPoints(pts);
       g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-      this.layers.ai.add(new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 })));
+      this.layers.aiLine.add(new THREE.Line(g, new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 })));
     }
   }
 
   buildZones(map, road, sel) {
     this.clear('zones');
-    if (!this.show.zones || road.count < 2) return;
+    if (road.count < 2) return;
     map.ai.zones.forEach((z, zi) => {
       const t = new Tris();
       const selected = sel && sel.kind === 'zone' && sel.index === zi;
@@ -268,8 +295,10 @@ export class Viewport {
     return this.raycaster;
   }
 
+  // The nearest of these under the pointer; hidden things (by the View menu or otherwise) are not hit.
   hit(ev, objects) {
-    return this.ray(ev).intersectObjects(objects.filter(Boolean), true)[0] || null;
+    const shown = (o) => { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; };
+    return this.ray(ev).intersectObjects(objects.filter(Boolean).filter(shown), true).find((h) => shown(h.object)) || null;
   }
 
   // Where the pointer meets the horizontal plane at height y.

@@ -258,7 +258,7 @@ function attachGizmo() {
   if (sel.kind === 'node') obj = vp.nodeHandles?.[sel.index];
   else if (sel.kind === 'ai') obj = vp.aiHandles?.[sel.index];
   else if (sel.kind === 'prop') obj = vp.propObjects?.[sel.index];
-  if (!obj) return;
+  if (!obj || !isShown(obj)) return;
   vp.tc.setMode(sel.kind === 'prop' ? gizmoMode : 'translate');
   vp.tc.setSpace(sel.kind === 'prop' && gizmoMode !== 'translate' ? 'local' : 'world');
   vp.tc.attach(obj);
@@ -333,6 +333,71 @@ function setBrush(mode) {
   if (panel === 'terrain') renderPanel();
 }
 for (const [mode, label] of BRUSHES) $('#brushes').append(h('button', { 'data-mode': mode, class: mode === brush.mode ? 'on' : '', onclick: () => setBrush(mode) }, label));
+
+// ---- the View menu: what the 3D view shows ---------------------------------------------------------------------------
+
+const VIEW_GROUPS = [
+  ['Track', [
+    ['track', 'Road, kerbs and walls'],
+    ['handles', 'Road nodes'],
+    ['arrows', 'Track direction'],
+    ['gridSlots', 'Start grid'],
+  ]],
+  ['AI', [
+    ['aiLine', 'Racing line', 'The estimated line, coloured by speed: green flat out, red braking.'],
+    ['aiWaypoints', 'Waypoints', 'The small cubes: the points the bots steer for. Orange: a slow zone, pink: a jump zone.'],
+    ['aiCorridor', 'Room either side', 'The dashed lines: how far off their path the bots may go.'],
+    ['zones', 'Zones'],
+    ['aiHandles', 'Hand-drawn path nodes'],
+  ]],
+  ['World', [
+    ['terrain', 'Terrain'],
+    ['ground', 'Flat ground'],
+    ['props', 'Objects (all)'],
+  ]],
+];
+
+function buildViewMenu() {
+  const open = localStorage.getItem('halfgrip-mapkit-view-open') === '1';
+  const box = h('div', { id: 'viewmenu', class: open ? 'open' : '' });
+  const toggle = h('button', { class: 'vm-toggle', title: 'Show or hide things in the 3D view (V)', onclick: () => {
+    box.classList.toggle('open');
+    localStorage.setItem('halfgrip-mapkit-view-open', box.classList.contains('open') ? '1' : '0');
+  } }, h('span', { class: 'vm-eye' }, '◉'), ' View ', h('span', { class: 'vm-caret' }, '▴'));
+  const body = h('div', { class: 'vm-body' });
+  const tick = (key, label, title) => {
+    const i = h('input', { type: 'checkbox' });
+    i.checked = vp.vis[key] !== false;
+    i.addEventListener('change', () => { vp.setVisible(key, i.checked); refresh(); });
+    return h('label', { title: title || null, 'data-key': key }, i, ' ', label);
+  };
+  for (const [title, items] of VIEW_GROUPS) {
+    body.append(h('div', { class: 'vm-group' }, h('b', {}, title), ...items.map(([k, l, t]) => tick(k, l, t))));
+  }
+  // One line per kind of object, under "Objects (all)".
+  const types = h('div', { class: 'vm-types' }, Object.entries(PROP_TYPES).map(([k, d]) => tick('type:' + k, d.label)));
+  body.lastChild.append(types);
+  body.append(h('div', { class: 'vm-buttons' },
+    btn('Show all', () => setAll(false), '', 'Everything, editor markings included.'), btn('Map only', () => setAll(true), '', 'Only what the game will build: hides nodes, arrows, the grid, AI lines and zones.')));
+  function setAll(mapOnly) {
+    const map = ['track', 'terrain', 'ground', 'props'];
+    for (const [, items] of VIEW_GROUPS) for (const [k] of items) vp.setVisible(k, !mapOnly || map.includes(k));
+    for (const k of Object.keys(PROP_TYPES)) vp.setVisible('type:' + k, true);
+    for (const i of body.querySelectorAll('label[data-key] input')) i.checked = vp.vis[i.parentElement.dataset.key] !== false;
+    refresh();
+  }
+  function refresh() {
+    types.classList.toggle('off', vp.vis.props === false);
+    // A hidden selection can't be dragged: drop the gizmo from it.
+    if (sel && vp.tc.object && !isShown(vp.tc.object)) vp.tc.detach();
+  }
+  box.append(body, toggle);
+  $('#view').append(box);
+  refresh();
+  return box;
+}
+function isShown(o) { for (let x = o; x; x = x.parent) if (!x.visible) return false; return true; }
+const viewMenu = buildViewMenu();
 
 // Click (not drag) on the view.
 let downAt = null;
@@ -472,6 +537,7 @@ window.addEventListener('keydown', (e) => {
     case 'r': case 'R': gizmoMode = 'scale'; attachGizmo(); break;
     case 'f': case 'F': if (sel) select(sel, true); else vp.frame(road); break;
     case 't': case 'T': vp.topView(); break;
+    case 'v': case 'V': viewMenu.querySelector('.vm-toggle').click(); break;
     case 'p': case 'P': startDrive(); break;
   }
 });
@@ -555,7 +621,7 @@ function vec(label, get, put, step = 0.5) {
   return row(label, h('span', { class: 'vec' }, ins));
 }
 function row(label, control, title) { return h('label', { class: 'row', title: title || null }, h('span', {}, label), control); }
-function btn(label, fn, cls = '') { return h('button', { class: cls, onclick: fn }, label); }
+function btn(label, fn, cls = '', title = null) { return h('button', { class: cls, onclick: fn, title }, label); }
 function section(title, ...kids) { return h('section', {}, h('h3', {}, title), ...kids); }
 
 function renderPanel() {
@@ -751,8 +817,7 @@ function aiPanel(m) {
     section('Preview',
       h('p', { class: 'muted' }, 'Coloured line: an estimate of the bots\' line and speed (green flat out, red braking). The cubes are the waypoints they get. The game plans its own line from these; this shows where trouble will be, not exactly what they do.'),
       analysis ? h('p', {}, `Estimated AI lap: ${analysis.lapTime.toFixed(1)} s, ${analysis.waypoints.length} waypoints.`) : null,
-      check('Show AI path', () => vp.show.ai, () => { vp.show.ai = !vp.show.ai; vp.buildAi(m, road, analysis); }),
-      check('Show racing line', () => vp.show.line, () => { vp.show.line = !vp.show.line; vp.buildAi(m, road, analysis); })),
+      h('p', { class: 'muted' }, 'Show or hide them with the View menu, bottom left of the 3D view.')),
   ];
   const zones = section('Zones',
     h('p', { class: 'muted' }, 'Stretches of road where the bots plan with less grip (they brake earlier: orange), or may jump (no slowing for the crest, no random drops: pink). Zones tool (5): click the road twice.'));
@@ -928,9 +993,10 @@ function startDrive() {
   showTab('3d');
   select(null);
   drive.start(store.map, road);
+  viewMenu.hidden = true;
   status();
 }
-drive.onStop = () => { vp.frame(road); status(); };
+drive.onStop = () => { viewMenu.hidden = false; vp.frame(road); status(); };
 vp.onFrame = (dt) => { drive.update(dt); if (stroke) applyBrush(Math.min(dt, 0.05)); };
 
 // Main tabs: 3D, Code, map.json, Help.
