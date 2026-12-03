@@ -18,14 +18,15 @@ Make your own race maps for **Half Grip**, no Unity needed.
 You need [BepInEx and HalfGripTools](https://github.com/4l3x4nd3r0/HalfGripMods). Then, in the game's `BepInEx/HalfGripMods` folder:
 
 1. `MapKit/` from this repo's latest release (once).
-2. Each map's folder (unzip the map's .zip there).
+2. Each map's folder (unzip the map's .zip there). For a first one: [Figure Eight](https://github.com/dufsao189/HalfGripFigureEight).
 
 Start a run: the maps are in the pool with the game's own. To go straight to one map, set
 `TestMode = <the map's id>` in `BepInEx/config/halfgrip.mapkit.cfg` (empty again for normal runs).
 
 ## Making maps
 
-Open the editor, or the example maps from its *Examples* menu (a figure eight with a bridge, a jump park, a canyon). The editor's
+Open the editor: it starts on [Figure Eight](https://github.com/dufsao189/HalfGripFigureEight), a map made with it, to change
+or learn from. More in its *Examples* menu (a jump park, a canyon). The editor's
 Help tab covers every tool. Your work is saved in the browser as you go; *Export mod* makes the .zip to share, and *Open* reads one
 back.
 

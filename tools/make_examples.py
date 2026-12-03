@@ -29,37 +29,6 @@ def prop(kind, x, y, z, yaw=0, s=None, color=None, **kw):
     return o
 
 
-def figure_eight():
-    # Gerono's lemniscate: the two lobes cross at the middle, one branch 12 m over the other.
-    nodes = []
-    n = 24
-    for i in range(n):
-        t = 2 * math.pi * i / n
-        x = 330 * math.cos(t)
-        z = 380 * math.sin(t) * math.cos(t)
-        y = 13 * (1 + math.sin(t)) / 2
-        edge = "kerb+barrier" if y > 5 else "kerb"
-        nodes.append(node(x, y, z, 11, 0, edge, edge))
-    rng = random.Random(8)
-    objects = []
-    for i in range(70):
-        a = rng.uniform(0, 2 * math.pi)
-        r = rng.uniform(470, 650)
-        objects.append(prop("tree", r * math.cos(a), 0, r * math.sin(a) * 0.8, rng.uniform(0, 360), [rng.uniform(7, 12), rng.uniform(14, 24), 0], "#3d6b2f"))
-        objects[-1]["s"][2] = objects[-1]["s"][0]
-    for x in (-360, 360):
-        for k in range(4):
-            objects.append(prop("tyres", x * 1.08, 0, (k - 1.5) * 4, 0, [2.4, 2.1, 2.4], "#1b1b1b"))
-    objects.append(prop("sign", 0, 0, -60, 0, [24, 7, 0.4], "#202028", text="FIGURE EIGHT", textColor="#e8b030"))
-    return {
-        "format": 1, "name": "Figure Eight", "author": "MapKit examples",
-        "environment": {"weather": "clear", "fog": {"on": True, "color": "#a9b4bf", "start": 120, "end": 1600}},
-        "track": {"closed": True, "start": 60, "nodes": nodes, "grid": GRID},
-        "ai": {"margin": 3, "spacing": 16, "heightWeight": 4, "zones": []},
-        "objects": objects,
-    }
-
-
 def jump_park():
     nodes = []
     # North straight west to east with a crest; east hairpin; south straight with a ramp jump; west bend.
@@ -132,8 +101,9 @@ def canyon():
     }
 
 
-EXAMPLES = [("figure-eight", "FigureEight", "mapkit_figureeight", figure_eight),
-            ("jump-park", "JumpPark", "mapkit_jumppark", jump_park),
+# editor/examples/figure-eight.json is not generated: it is the published Figure Eight map (github.com/dufsao189/HalfGripFigureEight),
+# made in the editor, and the editor opens it on a first visit.
+EXAMPLES = [("jump-park", "JumpPark", "mapkit_jumppark", jump_park),
             ("canyon", "CanyonRun", "mapkit_canyon", canyon)]
 
 

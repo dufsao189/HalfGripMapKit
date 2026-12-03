@@ -1,7 +1,7 @@
 {
   "id": "mapkit",
   "name": "MapKit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "dufsao189",
   "description": "Plays race maps made with the Half Grip MapKit editor (https://github.com/dufsao189/HalfGripMapKit). Install once; each map is its own small mod next to it and turns up on the run map like the game's own tracks.",
   "icon": "icon.png",

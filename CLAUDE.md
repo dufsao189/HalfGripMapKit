@@ -6,8 +6,9 @@ Each exported map is a mod folder of its own (`mod.json` requiring `mapkit`, `ma
 - Compile check: `dotnet build tools/Check.csproj` (game DLLs from the Steam path; `-p:GameDir=...` elsewhere).
 - Editor: `python3 -m http.server 8765 --directory editor` (ES modules + import map; does not run from file://). three.js r170 and
   JSZip are vendored in `editor/vendor`; Monaco loads from jsDelivr in the Code tab, with a textarea fallback.
-- Examples: `python3 tools/make_examples.py` writes `editor/examples/*.json` and installable `examples/<Folder>/`. The editor opens
-  `figure-eight.json` on a first visit (no autosave yet), renamed "My Figure Eight": the user asked for that default.
+- Examples: `python3 tools/make_examples.py` writes the jump-park and canyon examples (`editor/examples/*.json` and installable
+  `examples/<Folder>/`). `editor/examples/figure-eight.json` is the user's published Figure Eight (repo HalfGripFigureEight), copied
+  in by hand, not generated; the editor opens it on a first visit (no autosave yet), renamed "My Figure Eight": the user's wish.
 - `MapKit/src/Curve.cs` and `editor/js/curve.js` must stay the same sums (distances along the road are shared). Likewise the
   geometry in `TrackMesh.cs`/`Props.cs` and `editor/js/preview.js`, and the defaults in `MapData.cs` and `editor/js/model.js`.
   docs/FORMAT.md lists every field.

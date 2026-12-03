@@ -4,7 +4,7 @@
 export const FORMAT = 1;
 export const GAME_VERSION = '0.419';
 export const TOOLS_VERSION = '1.0.6';
-export const MAPKIT_VERSION = '1.0.0';
+export const MAPKIT_VERSION = '1.0.1';
 
 export const EDGES = ['none', 'kerb', 'barrier', 'wall', 'kerb+barrier', 'kerb+wall'];
 export const WEATHER = ['clear', 'rain', 'snow', 'ash'];
