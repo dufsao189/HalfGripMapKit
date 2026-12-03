@@ -75,6 +75,7 @@ flicker. Every painted surface becomes its own mesh with that surface's handling
 | `centerLine` | `true` | Dashed line. |
 | `supports` | `true` | Pillars wherever the road is over 2 m above the ground. |
 | `colors` | | `road`, `line`, `kerbA`, `kerbB`, `barrier`, `wall`, `support` |
+| `grid` | | The starting grid: see [grid](#grid). |
 
 Edges: `none`, `kerb` (2.4 m, flat, red/white), `barrier` (1.6 m high), `wall` (4.5 m), `kerb+barrier`, `kerb+wall`. Barriers and
 walls count as walls to the game.
@@ -84,6 +85,22 @@ walls count as walls to the game.
 The road runs through the nodes as a centripetal (alpha 0.5) Catmull-Rom spline. Each span between two nodes is cut into
 `max(2, ceil(span length / 2))` samples; width and banking are eased between the two nodes with smoothstep. For an open track the
 ends are extended by mirroring. `MapKit/src/Curve.cs` and `editor/js/curve.js` are the same code.
+
+### grid
+
+| Field | Default | |
+|---|---|---|
+| `bots` | `5` | 0-11. The game's own maps race 5. |
+| `layout` | `"staggered"` | Laid out behind the start line: `staggered` (two lanes), `single` (single file), `rows` (side by side). |
+| `across` | `3` | Cars per row, for `rows` (2-4). |
+| `behind` / `gap` | `10`, `12` | Start line to the front slot; between one slot (or row) and the next. |
+| `playerAt` | `"back"` | `back` or `front`. |
+| `lift` | `1.5` | Cars appear this many metres above their slot and drop onto it. |
+| `custom` | `false` | `true`: `slots` instead of the layout. |
+| `slots` | `[]` | `{ "p": [x,y,z], "yaw": degrees (0 = +Z), "player": false }`, front first; `p` is on the surface. One `player` (else the last). The bots are the rest, so `bots` is ignored. |
+
+The game reads its grid before MapKit builds the map and spawns bots at a fixed height, so MapKit hands it the map's slots and then
+puts each bot on its slot, `lift` above it.
 
 ## surfaces
 

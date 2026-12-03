@@ -11,6 +11,7 @@ import { customTemplate } from './template.js';
 import { TestDrive } from './drive.js';
 import { CodeTab } from './code.js';
 import { Field } from './terrain.js';
+import { resolveGrid, GRID_LAYOUTS, MAX_BOTS } from './grid.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => {
@@ -258,9 +259,13 @@ function attachGizmo() {
   if (sel.kind === 'node') obj = vp.nodeHandles?.[sel.index];
   else if (sel.kind === 'ai') obj = vp.aiHandles?.[sel.index];
   else if (sel.kind === 'prop') obj = vp.propObjects?.[sel.index];
+  else if (sel.kind === 'slot' && store.map.track.grid.custom) obj = vp.slotHandles?.[sel.index];
   if (!obj || !isShown(obj)) return;
-  vp.tc.setMode(sel.kind === 'prop' ? gizmoMode : 'translate');
+  const slotTurn = sel.kind === 'slot' && gizmoMode === 'rotate';
+  vp.tc.setMode(sel.kind === 'prop' ? gizmoMode : slotTurn ? 'rotate' : 'translate');
   vp.tc.setSpace(sel.kind === 'prop' && gizmoMode !== 'translate' ? 'local' : 'world');
+  // A slot only turns about the vertical.
+  vp.tc.showX = vp.tc.showZ = !slotTurn;
   vp.tc.attach(obj);
 }
 
@@ -273,6 +278,9 @@ vp.tc.addEventListener('objectChange', () => {
     const lift = sel.kind === 'node' ? 1.5 : 2.5;
     const p = fromThree(o.position.clone().sub(new THREE.Vector3(0, lift, 0))).map(round2);
     store.change((m) => { (sel.kind === 'node' ? m.track.nodes : m.ai.custom)[sel.index].p = p; }, { checkpoint: false });
+  } else if (sel.kind === 'slot') {
+    const p = fromThree(o.position).map(round2), yaw = Math.round(-o.rotation.y * 180 / Math.PI * 10) / 10;
+    store.change((m) => { const sl = m.track.grid.slots[sel.index]; if (sl) { sl.p = p; sl.yaw = yaw; } }, { checkpoint: false, what: 'drag-slot' });
   } else if (sel.kind === 'prop') {
     const p = fromThree(o.position).map(round2), r = eulerFromThree(o.rotation).map((x) => Math.round(x * 10) / 10);
     store.change((m) => { m.objects[sel.index].p = p; m.objects[sel.index].rot = r; }, { checkpoint: false, what: 'drag-prop' });
@@ -297,7 +305,7 @@ function select(s, focus = false) {
   attachGizmo();
   renderPanel();
   if (focus && s) {
-    const p = s.kind === 'node' ? store.map.track.nodes[s.index]?.p : s.kind === 'prop' ? store.map.objects[s.index]?.p : s.kind === 'ai' ? store.map.ai.custom?.[s.index]?.p : null;
+    const p = s.kind === 'node' ? store.map.track.nodes[s.index]?.p : s.kind === 'prop' ? store.map.objects[s.index]?.p : s.kind === 'ai' ? store.map.ai.custom?.[s.index]?.p : s.kind === 'slot' ? resolveGrid(store.map, road)[s.index]?.p : null;
     if (p) vp.focus(p);
   }
 }
@@ -447,6 +455,8 @@ function click(e) {
     const roadHit = vp.hit(e, vp.roadMeshes || []);
     if (prop && (!zone || prop.distance <= zone.distance)) return select({ kind: 'prop', index: prop.object.userData.index });
     if (zone) return select({ kind: 'zone', index: zone.object.userData.index });
+    const slotHit = vp.hit(e, vp.slotHandles || []);
+    if (slotHit) return select({ kind: 'slot', index: slotHit.object.userData.index });
     if (roadHit) { const s = road.project(fromThree(roadHit.point), m.ai.heightWeight); return select({ kind: 'node', index: road.Seg[road.nearestIndex(fromThree(roadHit.point))] }); }
     return select(null);
   }
@@ -547,7 +557,12 @@ function removeSelected() {
   const { kind, index } = sel;
   if (kind === 'node' && store.map.track.nodes.length <= 3) { toast('A track needs at least 3 nodes.'); return; }
   if (kind === 'ai' && store.map.ai.custom.length <= 3) { toast('An AI path needs at least 3 nodes. To go back to following the road: AI panel → Follow the road.'); return; }
+  if (kind === 'slot') {
+    if (!store.map.track.grid.custom) { toast('Laid-out grid: set the number of bots in the Track panel, or press “Move slots freely”.'); return; }
+    if (store.map.track.grid.slots.length <= 1) { toast('The player needs a slot.'); return; }
+  }
   store.change((m) => {
+    if (kind === 'slot') { const wasPlayer = m.track.grid.slots[index].player; m.track.grid.slots.splice(index, 1); if (wasPlayer) m.track.grid.slots[m.track.grid.slots.length - 1].player = true; m.track.grid.bots = m.track.grid.slots.length - 1; }
     if (kind === 'node') m.track.nodes.splice(index, 1);
     if (kind === 'prop') m.objects.splice(index, 1);
     if (kind === 'ai') m.ai.custom.splice(index, 1);
@@ -557,6 +572,7 @@ function removeSelected() {
 }
 
 function duplicate() {
+  if (sel?.kind === 'slot') return addSlot(sel.index);
   if (sel?.kind !== 'prop') return;
   const src = store.map.objects[sel.index];
   const copy = JSON.parse(JSON.stringify(src));
@@ -674,6 +690,7 @@ function selectPanel(m) {
       h('div', { class: 'buttons' }, btn('Delete', removeSelected, 'danger')))];
   }
   if (sel.kind === 'zone') return aiPanel(m);
+  if (sel.kind === 'slot') return slotPanel(m, i);
   const p = m.objects[i];
   if (!p) return [];
   const d = PROP_TYPES[p.type] || {};
@@ -752,6 +769,7 @@ function trackPanel(m) {
       check('Dashed centre line', () => t.centerLine, (mm, v) => { mm.track.centerLine = v; }),
       check('Pillars under raised road', () => t.supports, (mm, v) => { mm.track.supports = v; })),
     section('Colours', ...[['road', 'Road'], ['line', 'Lines'], ['kerbA', 'Kerb'], ['kerbB', 'Kerb (2)'], ['barrier', 'Barriers'], ['wall', 'Walls'], ['support', 'Pillars']].map(([k, l]) => color(l, () => t.colors[k], (mm, v) => { mm.track.colors[k] = v; }))),
+    gridSection(m),
     surfacesSection(m),
     section('Whole track',
       h('div', { class: 'buttons' },
@@ -761,6 +779,95 @@ function trackPanel(m) {
         btn('Flatten', () => set((mm) => mm.track.nodes.forEach((n) => { n.p[1] = mm.environment.ground.y; }))),
         btn('Frame track (F)', () => vp.frame(road)))),
   ];
+}
+
+// ---- the starting grid ------------------------------------------------------------------------------------------------
+
+// Turns the laid-out grid into free slots (the same places), so they can be moved one by one.
+function freeGrid(mm) {
+  const g = mm.track.grid;
+  if (g.custom) return;
+  g.slots = resolveGrid(mm, road).map((s) => ({ p: s.p.map(round2), yaw: Math.round(s.yaw * 10) / 10, player: s.player }));
+  g.custom = true;
+}
+
+// A new slot behind the given one (or the back of the grid), as free slots.
+function addSlot(after = null) {
+  const g = store.map.track.grid;
+  if ((g.custom ? g.slots.length : g.bots + 1) > MAX_BOTS) { toast(`${MAX_BOTS} bots at most.`); return; }
+  set((mm) => {
+    freeGrid(mm);
+    const sl = mm.track.grid.slots;
+    const src = sl[after ?? sl.length - 1];
+    const back = [-Math.sin(src.yaw * Math.PI / 180) * 12, 0, -Math.cos(src.yaw * Math.PI / 180) * 12];
+    const s = road.project(V.add(src.p, back), mm.ai.heightWeight), q = road.pointAt(s);
+    const p = V.add(src.p, back);
+    p[1] = round2(Math.abs(q[1] - src.p[1]) < 6 ? q[1] + 0.05 : src.p[1]);
+    sl.splice((after ?? sl.length - 1) + 1, 0, { p: p.map(round2), yaw: src.yaw, player: false });
+    mm.track.grid.bots = sl.length - 1;
+  });
+  select({ kind: 'slot', index: (after ?? store.map.track.grid.slots.length - 2) + 1 });
+}
+
+function gridSection(m) {
+  const g = m.track.grid;
+  const kids = [
+    h('p', { class: 'muted' }, g.custom
+      ? `Your own slots: ${g.slots.length} (${g.slots.length - 1} bots and you). Click a slot to move it (W) or turn it (E); Ctrl+D adds one behind it, Del removes it.`
+      : 'Laid out behind the start line. To place each car yourself, any layout you like: “Move slots freely”.'),
+  ];
+  if (!g.custom) {
+    kids.push(
+      choice('Layout', GRID_LAYOUTS, () => g.layout, (mm, v) => { mm.track.grid.layout = v; }),
+      g.layout === 'rows' ? slider('Cars per row', () => g.across, (mm, v) => { mm.track.grid.across = Math.round(v); }, { min: 2, max: 4, step: 1 }) : null,
+      slider('Bots', () => g.bots, (mm, v) => { mm.track.grid.bots = Math.round(v); }, { min: 0, max: MAX_BOTS, step: 1, title: 'The game\'s own maps race 5. More can be harder to get past; the game copes, but it is not how it was balanced.' }),
+      slider('Behind the line', () => g.behind, (mm, v) => { mm.track.grid.behind = v; }, { min: 0, max: 100, step: 1, unit: 'm', title: 'From the start line to the front slot.' }),
+      slider('Gap', () => g.gap, (mm, v) => { mm.track.grid.gap = v; }, { min: 6, max: 40, step: 0.5, unit: 'm', title: 'Between one slot (or row) and the next. The cars are about 9 m long.' }),
+      choice('You start', [['back', 'At the back'], ['front', 'On pole']], () => g.playerAt, (mm, v) => { mm.track.grid.playerAt = v; }));
+  }
+  kids.push(slider('Drop height', () => g.lift, (mm, v) => { mm.track.grid.lift = v; }, { min: 0, max: 5, step: 0.1, unit: 'm', title: 'Cars appear this far above their slot and drop onto it, so none start inside the road.' }));
+  kids.push(h('div', { class: 'buttons' },
+    g.custom
+      ? [btn('Add a slot', () => addSlot()), btn('Lay out again', () => { set((mm) => { mm.track.grid.custom = false; mm.track.grid.bots = Math.max(0, mm.track.grid.slots.length - 1); }); select(null); })]
+      : btn('Move slots freely', () => { set(freeGrid); renderPanel(); }, 'primary')));
+  return section('Start grid', ...kids);
+}
+
+function slotPanel(m, i) {
+  const g = m.track.grid;
+  const slots = resolveGrid(m, road), sl = slots[i];
+  if (!sl) return [];
+  const title = `Grid slot ${i + 1} of ${slots.length}${sl.player ? ' (you)' : ''}`;
+  if (!g.custom) {
+    return [section(title,
+      h('p', { class: 'muted' }, 'This grid is laid out behind the start line. To move or turn single slots, make them free.'),
+      h('div', { class: 'buttons' }, btn('Move slots freely', () => { set(freeGrid); attachGizmo(); renderPanel(); }, 'primary'))), gridSection(m)];
+  }
+  const at = (fn) => (mm, v) => fn(mm.track.grid.slots[i], v);
+  return [section(title,
+    vec('Position', () => m.track.grid.slots[i].p, at((o, v) => { o.p = v; })),
+    slider('Facing', () => sl.yaw, at((o, v) => { o.yaw = v; }), { min: -180, max: 180, step: 1, unit: '°' }),
+    check('You start here', () => sl.player, (mm, v) => {
+      const all = mm.track.grid.slots, last = all.length - 1;
+      // Unticked: you go to the back slot (or the front, if this was the back).
+      const to = v ? i : (i === last ? 0 : last);
+      all.forEach((o, k) => { o.player = k === to; });
+    }, 'The other slots are the bots\'.'),
+    h('div', { class: 'buttons' },
+      btn('Onto the surface', () => slotToSurface(i)),
+      btn('Face down the road', () => set((mm) => { const o = mm.track.grid.slots[i]; const f = road.forwardAt(road.project(o.p, mm.ai.heightWeight)); o.yaw = Math.round(Math.atan2(f[0], f[2]) * 1800 / Math.PI) / 10; })),
+      btn('Add one behind (Ctrl+D)', () => addSlot(i)),
+      btn('Delete', removeSelected, 'danger'))),
+    gridSection(m)];
+}
+
+// Puts a slot on whatever is under it: road, terrain, ground or a solid object.
+function slotToSurface(i) {
+  const p = store.map.track.grid.slots[i].p;
+  const ray = new THREE.Raycaster(toThree(p).add(new THREE.Vector3(0, 6, 0)), new THREE.Vector3(0, -1, 0));
+  const hits = ray.intersectObjects([...(vp.roadMeshes || []), ...vp.layers.ground.children, ...(vp.terrainMesh ? [vp.terrainMesh] : []), ...(vp.propObjects || [])], true);
+  if (!hits.length) { toast('Nothing under this slot.'); return; }
+  set((m) => { m.track.grid.slots[i].p[1] = round2(hits[0].point.y); });
 }
 
 function surfaceOptions() { return Object.entries(SURFACES).map(([k, d]) => [k, d.label]); }
@@ -925,11 +1032,12 @@ function checkPanel() {
   const list = h('ul', { class: 'issues' });
   for (const it of issues) {
     const li = h('li', { class: it.level }, it.msg);
-    if (it.node != null || it.prop != null || it.ai != null || it.s != null) {
+    if (it.node != null || it.prop != null || it.ai != null || it.slot != null || it.s != null) {
       li.classList.add('link');
       li.addEventListener('click', () => {
         if (it.node != null) select({ kind: 'node', index: it.node }, true);
         else if (it.prop != null) select({ kind: 'prop', index: it.prop }, true);
+        else if (it.slot != null) select({ kind: 'slot', index: it.slot }, true);
         else if (it.ai != null) select({ kind: 'ai', index: it.ai }, true);
         else vp.focus(road.pointAt(it.s));
       });
@@ -992,7 +1100,7 @@ function startDrive() {
   if (road.count < 4) { toast('Lay out a track first.'); return; }
   showTab('3d');
   select(null);
-  drive.start(store.map, road);
+  drive.start(store.map, road, resolveGrid(store.map, road).find((s) => s.player));
   viewMenu.hidden = true;
   status();
 }

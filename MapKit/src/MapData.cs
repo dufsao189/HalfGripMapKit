@@ -76,6 +76,7 @@ namespace HalfGripMapKit
 			public Color Barrier = Hex("#c7c7c2");
 			public Color Wall = Hex("#857f78");
 			public Color Support = Hex("#8c8c87");
+			public readonly GridData Grid = new GridData();
 		}
 
 		public sealed class Zone
@@ -251,6 +252,7 @@ namespace HalfGripMapKit
 			t.Barrier = Json.Color(colors, "barrier", t.Barrier);
 			t.Wall = Json.Color(colors, "wall", t.Wall);
 			t.Support = Json.Color(colors, "support", t.Support);
+			GridData.Read(Json.Obj(track, "grid"), t.Grid);
 			foreach (object n in Json.List(track, "nodes"))
 			{
 				if (n is Dictionary<string, object> d)

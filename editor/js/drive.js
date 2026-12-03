@@ -24,17 +24,16 @@ export class TestDrive {
     this.surface = { name: 'asphalt', grip: 1, resistance: 1 };
   }
 
-  start(map, road) {
+  // slot: where the player starts ({ p, yaw }: the grid's player slot); without one, the back of a default grid.
+  start(map, road, slot = null) {
     this.map = map;
     this.road = road;
     this.solids = this.vp.solids(map);
     this.floorY = Math.min(map.environment.ground.visible ? map.environment.ground.y : Infinity, ...road.P.map((p) => p[1]), this.vp.terrainMesh ? this.vp.terrainMesh.geometry.boundingBox.min.y : Infinity) - 40;
     if (!this.car) this.car = carMesh();
     this.vp.layers.drive.add(this.car);
-    // The player's slot: the back of the grid.
-    const s = map.track.start - 10 - 12 * 5;
-    const side = Math.min(6, road.widthAt(s) * 0.45);
-    this.place(s, side);
+    if (slot) this.placeAt(slot.p, slot.yaw);
+    else this.place(map.track.start - 70, Math.min(6, road.widthAt(map.track.start - 70) * 0.45));
     this.active = true;
     // Only the map itself while driving: no handles, AI lines or zones.
     this.vp.driving = true;
@@ -51,6 +50,14 @@ export class TestDrive {
     const g = [p[0] + right[0] * side, p[1] + 1.5, p[2] + right[2] * side];
     this.pos = toThree(g);
     const ft = toThree(f);
+    this.yaw = Math.atan2(ft.x, ft.z);
+    this.vel = new THREE.Vector3();
+    this.grounded = false;
+  }
+
+  placeAt(p, yaw) {
+    this.pos = toThree([p[0], p[1] + 1.5, p[2]]);
+    const ft = toThree([Math.sin(yaw * Math.PI / 180), 0, Math.cos(yaw * Math.PI / 180)]);
     this.yaw = Math.atan2(ft.x, ft.z);
     this.vel = new THREE.Vector3();
     this.grounded = false;

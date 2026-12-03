@@ -123,6 +123,16 @@ namespace HalfGripMapKit
 		}
 	}
 
+	/// <summary>The game spawns bots at a fixed height: on a raised grid they would start under the road.</summary>
+	[HarmonyPatch(typeof(TrackManager), "SpawnEnemies")]
+	internal static class GridSpawnPatch
+	{
+		private static void Postfix(TrackManager __instance)
+		{
+			MapScene.PlaceBots(__instance);
+		}
+	}
+
 	[HarmonyPatch(typeof(TrackManager), nameof(TrackManager.SpawnLateEnemy))]
 	internal static class LateBotPatch
 	{

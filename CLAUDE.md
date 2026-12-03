@@ -23,4 +23,7 @@ Each exported map is a mod folder of its own (`mod.json` requiring `mapkit`, `ma
   Ground/GroundTerrain/Track*/Decoration hidden, lap line every 20 m x10 samples, bot path every `ai.spacing` x2, waypoint localScale
   = (room, grip, room), `PathJump` in jump zones). `GetClosestPointIndex` is a lowest-priority postfix: Highway's prefix clobbers it.
 - The test run in the editor must stay clearly not the game: a plain marker block, third person, editor HUD (user's wish).
+- Grid: `GridData.Resolve` (C#) = `resolveGrid` (editor/js/grid.js). The game reads its bot slots in `TrackManager.Awake` (before our
+  sceneLoaded) and spawns bots at y = 1 unless TrackVariants is active: `PlaceGrid` sets the private `startPositions` list to our
+  slots (cloning host slots past the host's count), and a `SpawnEnemies` postfix (`PlaceBots`) puts each bot on the nearest slot.
 - Track indices: `MapData.StableIndex(id)` = 1000 + FNV-1a % 8000, bumped on collision. Other map mods use 20-25, 30, 41.

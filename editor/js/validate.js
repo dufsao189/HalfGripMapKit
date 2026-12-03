@@ -2,6 +2,7 @@
 // select), so the editor can jump to it.
 import { V } from './curve.js';
 import { within } from './ai.js';
+import { resolveGrid } from './grid.js';
 
 // groundAt(x, z): the terrain's height there, or null off it (null when the map has no terrain).
 export function validate(map, road, meta, groundAt = null) {
@@ -84,13 +85,33 @@ export function validate(map, road, meta, groundAt = null) {
     break;
   }
 
-  // Objects on the grid or the road.
-  const gridS0 = map.track.start - 80, gridS1 = map.track.start + 5;
+  // The starting grid: slots on something, apart, facing the right way, and nothing parked on them.
+  const slots = resolveGrid(map, road);
+  slots.forEach((sl, i) => {
+    const name = sl.player ? `Your grid slot (${i + 1})` : `Grid slot ${i + 1}`;
+    const s = road.project(sl.p, map.ai.heightWeight), q = road.pointAt(s);
+    const off = Math.hypot(sl.p[0] - q[0], sl.p[2] - q[2]), dy = sl.p[1] - q[1];
+    const onRoad = off <= road.widthAt(s) + 2.5 && Math.abs(dy) < 1.5;
+    const g = groundAt ? groundAt(sl.p[0], sl.p[2]) : null;
+    const onGround = (g != null && Math.abs(sl.p[1] - g) < 1.5) || (map.environment.ground.visible && Math.abs(sl.p[1] - map.environment.ground.y) < 1.5);
+    const onProp = map.objects.some((o) => ['box', 'ramp', 'cylinder'].includes(o.type) && o.solid !== false && Math.hypot(o.p[0] - sl.p[0], o.p[2] - sl.p[2]) < Math.max(o.s[0], o.s[2]));
+    if (!onRoad && !onGround && !onProp) warn(`${name} isn't on the road or the ground: the car would drop from there. Select it → Onto the surface.`, { s, slot: i });
+    else if (onRoad && dy < -0.5) warn(`${name} is below the road surface.`, { s, slot: i });
+    const f = road.forwardAt(s), yaw = sl.yaw * Math.PI / 180;
+    if (onRoad && Math.sin(yaw) * f[0] + Math.cos(yaw) * f[2] < -0.3) info(`${name} faces back down the road.`, { s, slot: i });
+    for (let j = 0; j < i; j++) {
+      const o = slots[j];
+      if (Math.hypot(o.p[0] - sl.p[0], o.p[2] - sl.p[2]) < 5 && Math.abs(o.p[1] - sl.p[1]) < 3) { warn(`Grid slots ${j + 1} and ${i + 1} overlap: the cars would start inside each other.`, { s, slot: i }); break; }
+    }
+    if (map.track.closed && within(road, s, map.track.start, map.track.start + 2)) info(`${name} is on the start line.`, { s, slot: i });
+  });
+  if (slots.length - 1 > 5) info(`${slots.length - 1} bots: the game's own maps race 5. It copes with more, but it was balanced for 5.`);
+
+  // Objects parked on the grid.
   map.objects.forEach((o, i) => {
     if (o.type === 'light' || o.type === 'reset') return;
-    const s = road.project(o.p, map.ai.heightWeight), q = road.pointAt(s);
-    const d = Math.hypot(o.p[0] - q[0], o.p[2] - q[2]);
-    if (d < road.widthAt(s) && Math.abs(o.p[1] - q[1]) < 4 && within(road, s, gridS0, gridS1)) warn(`${o.name || o.type} ${i + 1} is on the starting grid.`, { prop: i });
+    const k = slots.findIndex((sl) => Math.hypot(o.p[0] - sl.p[0], o.p[2] - sl.p[2]) < 6 && Math.abs(o.p[1] - sl.p[1]) < 4);
+    if (k >= 0) warn(`${o.name || o.type} ${i + 1} is on grid slot ${k + 1}.`, { prop: i });
   });
   if (map.objects.length > 2000) warn(`${map.objects.length} objects: the frame rate may suffer. Named objects each become their own game object.`);
   // Terrain over the road (it would be a wall across it) or under a bridge.

@@ -60,6 +60,13 @@ namespace HalfGripMapKit
 			{
 				return true;
 			}
+			foreach (KeyValuePair<Vector3, Quaternion> sl in gridSlots)
+			{
+				if ((sl.Key - p).sqrMagnitude < 14f * 14f)
+				{
+					return true;
+				}
+			}
 			return InJump(s);
 		}
 
@@ -607,6 +614,47 @@ namespace HalfGripMapKit
 		}
 
 		/// <summary>A bot that respawns looks for the ground from just above its path, not from 200 m up (a bridge).</summary>
+		/// <summary>After the game spawns the bots (all at y = 1, facing the grid's heading): each onto the slot it was spawned over.</summary>
+		internal static void PlaceBots(TrackManager tm)
+		{
+			if (!Loaded || gridSlots.Count == 0)
+			{
+				return;
+			}
+			float lift = active.Data.Track.Grid.Lift;
+			foreach (EnemyController bot in tm.Enemies)
+			{
+				if (bot == null)
+				{
+					continue;
+				}
+				Vector3 at = bot.transform.position;
+				KeyValuePair<Vector3, Quaternion> best = gridSlots[0];
+				float bestD = float.MaxValue;
+				foreach (KeyValuePair<Vector3, Quaternion> sl in gridSlots)
+				{
+					float d = (sl.Key.x - at.x) * (sl.Key.x - at.x) + (sl.Key.z - at.z) * (sl.Key.z - at.z);
+					if (d < bestD)
+					{
+						bestD = d;
+						best = sl;
+					}
+				}
+				Vector3 pos = best.Key + Vector3.up * lift;
+				bot.transform.SetPositionAndRotation(pos, best.Value);
+				Rigidbody rb = bot.GetComponent<Rigidbody>();
+				if (rb != null)
+				{
+					rb.position = pos;
+					rb.rotation = best.Value;
+					rb.linearVelocity = Vector3.zero;
+					rb.angularVelocity = Vector3.zero;
+				}
+			}
+			Physics.SyncTransforms();
+			Mod.Log.LogInfo($"{tm.Enemies.Count} bots on the grid, dropped from {lift:0.#} m");
+		}
+
 		internal static void FixBot(EnemyController bot)
 		{
 			if (bot != null && Loaded)
@@ -615,7 +663,14 @@ namespace HalfGripMapKit
 			}
 		}
 
-		/// <summary>Six slots, staggered in two lanes behind the start line, facing down the road. The player starts at the back.</summary>
+		/// <summary>The grid's slots in the world (surface point and heading), for the bot spawn fix and the no-drop check.</summary>
+		private static readonly List<KeyValuePair<Vector3, Quaternion>> gridSlots = new List<KeyValuePair<Vector3, Quaternion>>();
+
+		/// <summary>
+		/// The grid: the map's slots (see <see cref="GridData"/>). The host's slot objects are moved there, cloned if the map has more
+		/// bots than the host, and the rest turned off; the game read its list of bot slots in Awake, before the map was built, so it is
+		/// handed the new list. The game drops bots at a fixed height (y = 1), so <see cref="PlaceBots"/> puts them on their slots.
+		/// </summary>
 		private static void PlaceGrid(TrackManager tm, GameObject env, MapData map, float hostGround)
 		{
 			float start = map.Track.Start;
@@ -623,41 +678,56 @@ namespace HalfGripMapKit
 			f0.y = 0f;
 			heading = Quaternion.LookRotation(f0.sqrMagnitude > 1e-4f ? f0.normalized : Vector3.forward, Vector3.up);
 
+			GridData grid = map.Track.Grid;
+			List<GridData.Slot> slots = grid.Resolve(road, start, out int playerIndex);
+			gridSlots.Clear();
+			foreach (GridData.Slot sl in slots)
+			{
+				gridSlots.Add(new KeyValuePair<Vector3, Quaternion>(sl.P, Quaternion.Euler(0f, sl.Yaw, 0f)));
+			}
+
 			Transform container = tm.startingPositionsContainer.transform;
 			Transform playerSlot = container.Cast<Transform>().FirstOrDefault(t => t.name == "PlayerPosition");
 			CarControllerNew car = tm.playerCarController;
 			float lift = playerSlot != null ? car.transform.position.y - playerSlot.position.y : 0.5f;
 
-			void Slot(int n, out Vector3 pos, out Quaternion rot)
+			List<Transform> hostSlots = container.Cast<Transform>().Where(t => t != playerSlot).ToList();
+			List<Transform> botSlots = new List<Transform>();
+			int used = 0;
+			for (int i = 0; i < slots.Count; i++)
 			{
-				float s = start - 10f - 12f * n;
-				float side = Mathf.Min(6f, road.WidthAt(s) * 0.45f);
-				pos = road.PointAt(s) + road.RightAt(s) * (n % 2 == 0 ? -side : side) + Vector3.up * TrackMesh.Lift;
-				Vector3 f = road.ForwardAt(s);
-				rot = Quaternion.LookRotation(f, Vector3.up);
+				if (i == playerIndex)
+				{
+					continue;
+				}
+				Transform t;
+				if (used < hostSlots.Count)
+				{
+					t = hostSlots[used];
+				}
+				else
+				{
+					t = UnityEngine.Object.Instantiate(hostSlots.Count > 0 ? hostSlots[0].gameObject : new GameObject("StartPosition"), container).transform;
+					t.name = "StartPosition (MapKit " + used + ")";
+				}
+				used++;
+				t.gameObject.SetActive(true);
+				t.SetPositionAndRotation(slots[i].P, gridSlots[i].Value);
+				botSlots.Add(t);
 			}
+			for (int i = used; i < hostSlots.Count; i++)
+			{
+				hostSlots[i].gameObject.SetActive(false);
+			}
+			Traverse.Create(tm).Field("startPositions").SetValue(botSlots);
 
-			int count = 0;
-			foreach (Transform slot in container.Cast<Transform>().ToList())
-			{
-				if (slot == playerSlot)
-				{
-					continue;
-				}
-				if (count >= 5)
-				{
-					slot.gameObject.SetActive(false);
-					continue;
-				}
-				Slot(count, out Vector3 pos, out Quaternion rot);
-				slot.SetPositionAndRotation(pos, rot);
-				count++;
-			}
-			Slot(5, out Vector3 playerAt, out Quaternion playerRot);
+			Vector3 playerAt = slots[playerIndex].P;
+			Quaternion playerRot = gridSlots[playerIndex].Value;
 			if (playerSlot != null)
 			{
 				playerSlot.SetPositionAndRotation(playerAt, playerRot);
 			}
+			lift = Mathf.Max(lift, grid.Lift);
 
 			Transform ct = car.transform;
 			AudioListener listener = car.GetComponentInChildren<AudioListener>(true);

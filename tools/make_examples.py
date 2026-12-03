@@ -12,6 +12,9 @@ import random
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+# Every example drops its cars from 1.5 m above their slots, so none start inside a raised or banked road.
+GRID = {"layout": "staggered", "bots": 5, "behind": 10, "gap": 12, "lift": 1.5, "playerAt": "back"}
+
 def node(x, y, z, w=12, bank=0, l="kerb", r="kerb"):
     return {"p": [round(x, 2), round(y, 2), round(z, 2)], "w": w, "bank": bank, "l": l, "r": r}
 
@@ -51,7 +54,7 @@ def figure_eight():
     return {
         "format": 1, "name": "Figure Eight", "author": "MapKit examples",
         "environment": {"weather": "clear", "fog": {"on": True, "color": "#a9b4bf", "start": 120, "end": 1600}},
-        "track": {"closed": True, "start": 60, "nodes": nodes},
+        "track": {"closed": True, "start": 60, "nodes": nodes, "grid": GRID},
         "ai": {"margin": 3, "spacing": 16, "heightWeight": 4, "zones": []},
         "objects": objects,
     }
@@ -86,7 +89,7 @@ def jump_park():
     return {
         "format": 1, "name": "Jump Park", "author": "MapKit examples",
         "environment": {"weather": "clear", "fog": {"on": True, "color": "#c9b89a", "start": 100, "end": 1300}, "ground": {"color": "#8a7a5a"}},
-        "track": {"closed": True, "start": 100, "nodes": nodes},
+        "track": {"closed": True, "start": 100, "nodes": nodes, "grid": GRID},
         "ai": {"margin": 3, "spacing": 16, "heightWeight": 3, "zones": [
             {"from": 180, "to": 360, "grip": 1, "jump": True},
             {"from": 470, "to": 560, "grip": 0.8, "jump": False},
@@ -122,7 +125,7 @@ def canyon():
         "format": 1, "name": "Canyon Run", "author": "MapKit examples",
         "environment": {"weather": "ash", "fog": {"on": True, "color": "#b98a64", "start": 60, "end": 1100}, "ground": {"color": "#a0704c"},
                         "light": {"keepHost": False, "sun": "#ffd2a0", "sunIntensity": 1.1, "ambient": "#a08070"}},
-        "track": {"closed": True, "start": 30, "nodes": nodes, "colors": {"wall": "#8a5a3c"}},
+        "track": {"closed": True, "start": 30, "nodes": nodes, "grid": GRID, "colors": {"wall": "#8a5a3c"}},
         "ai": {"margin": 3.5, "spacing": 14, "heightWeight": 3, "zones": []},
         "objects": objects,
         "custom": {"spinSpeed": 30},

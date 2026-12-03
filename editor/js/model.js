@@ -118,12 +118,15 @@ export function normalize(raw) {
       closed: true, thickness: 0.8, start: 0, centerLine: true, supports: true,
       colors: { road: '#333338', line: '#ebebdb', kerbA: '#cc1f1f', kerbB: '#f0f0f0', barrier: '#c7c7c2', wall: '#857f78', support: '#8c8c87' },
       nodes: [],
+      // The starting grid (editor/js/grid.js, MapKit/src/Grid.cs).
+      grid: { layout: 'staggered', across: 3, bots: 5, behind: 10, gap: 12, lift: 1.5, playerAt: 'back', custom: false, slots: [] },
     },
     ai: { margin: 3, spacing: 16, heightWeight: 3, custom: null, zones: [] },
     surfaces: {},
     objects: [],
     custom: {},
   }, raw || {});
+  m.track.grid.slots = (m.track.grid.slots || []).map((g) => ({ yaw: 0, player: false, ...g, p: vec(g.p) }));
   m.track.nodes = (m.track.nodes || []).map((n) => ({ ...defaultNode([0, 0, 0]), ...n, p: vec(n.p) }));
   if (Array.isArray(m.ai.custom)) m.ai.custom = m.ai.custom.map((n) => ({ w: 5, bank: 0, ...n, p: vec(n.p) }));
   else m.ai.custom = null;

@@ -279,7 +279,15 @@
     "l": "kerb",
     "r": "kerb"
    }
-  ]
+  ],
+  "grid": {
+   "layout": "staggered",
+   "bots": 5,
+   "behind": 10,
+   "gap": 12,
+   "lift": 1.5,
+   "playerAt": "back"
+  }
  },
  "ai": {
   "margin": 3,

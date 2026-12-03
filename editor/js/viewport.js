@@ -5,11 +5,25 @@ import { TransformControls } from 'three/addons/TransformControls.js';
 import { buildTrack, buildGround, buildProp, toThree, Tris, mat, LIFT, SOLID_TYPES } from './preview.js';
 import { V } from './curve.js';
 import { within } from './ai.js';
+import { resolveGrid } from './grid.js';
 
 const VIS_KEY = 'halfgrip-mapkit-view-v1';
 const VIS_DEFAULTS = {};
 // The editor's markings, hidden during a test run.
 const EDITOR_ONLY = new Set(['handles', 'aiHandles', 'marks', 'arrows', 'gridSlots', 'aiCorridor', 'aiWaypoints', 'aiLine', 'zones']);
+
+// A number on a little dark disc, always facing the camera, for the grid slots.
+function numberSprite(text, color) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#0b0d10cc'; x.beginPath(); x.arc(32, 32, 28, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = color; x.lineWidth = 4; x.stroke();
+  x.fillStyle = color; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 32, 34);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
+  sp.scale.set(3.2, 3.2, 1);
+  sp.renderOrder = 12;
+  return sp;
+}
 
 export class Viewport {
   constructor(host) {
@@ -210,15 +224,35 @@ export class Viewport {
     }
     const am = new THREE.Mesh(arrows.geometry(), mat('#ffe066', { unlit: true, opacity: 0.85 }));
     this.layers.arrows.add(am);
-    const slots = new Tris();
-    const start = map.track.start;
-    for (let n = 0; n < 6; n++) {
-      const s = start - 10 - 12 * n, side = Math.min(6, road.widthAt(s) * 0.45) * (n % 2 === 0 ? -1 : 1);
-      const p = V.add(V.add(road.pointAt(s), V.mul(road.rightAt(s), side)), [0, 0.15, 0]), f = road.forwardAt(s), r = road.rightAt(s);
-      const c = (a, b) => V.add(V.add(p, V.mul(f, a)), V.mul(r, b));
-      slots.quad(c(-4.6, -1.8), c(4.6, -1.8), c(4.6, 1.8), c(-4.6, 1.8), [0, 1, 0]);
-    }
-    this.layers.gridSlots.add(new THREE.Mesh(slots.geometry(), mat('#ffffff', { unlit: true, opacity: 0.35 })));
+    this.buildGrid(map, road, sel);
+  }
+
+  // The starting grid: a car-sized box per slot with its number (1 at the front) and an arrow; the player's is green.
+  buildGrid(map, road, sel) {
+    this.clear('gridSlots');
+    this.slotHandles = [];
+    const custom = map.track.grid.custom;
+    resolveGrid(map, road).forEach((sl, i) => {
+      const selected = sel && sel.kind === 'slot' && sel.index === i;
+      const color = selected ? '#ffdd33' : sl.player ? '#33dd77' : '#ffffff';
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.3, 9.2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: custom || selected ? 0.55 : 0.35, depthWrite: false }));
+      box.position.y = 0.2;
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(box.geometry), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+      edges.position.copy(box.position);
+      const arrow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 3.8), new THREE.Vector2(1.4, 1.4), new THREE.Vector2(-1.4, 1.4)])), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }));
+      arrow.rotation.x = -Math.PI / 2;   // the shape's +Y becomes local -Z: forward (Unity +Z after the mirror)
+      arrow.position.y = 0.4;
+      const label = numberSprite(sl.player ? 'P' : String(i + 1), color);
+      label.position.y = 3;
+      g.add(box, edges, arrow, label);
+      g.position.copy(toThree(sl.p));
+      g.rotation.y = -sl.yaw * Math.PI / 180;
+      g.userData = { kind: 'slot', index: i };
+      for (const c of g.children) c.userData = g.userData;
+      this.layers.gridSlots.add(g);
+      this.slotHandles.push(g);
+    });
   }
 
   buildAi(map, road, analysis) {
