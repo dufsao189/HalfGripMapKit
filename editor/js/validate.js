@@ -25,16 +25,18 @@ export function validate(map, road, meta, groundAt = null) {
   }
 
   // Slopes and corners tighter than the road is wide.
-  let worstSlope = 0, worstSlopeS = 0;
+  let worstSlope = 0, worstSlopeS = 0, worstSlopeSeg = 0;
   const n = road.count, seen = new Set();
   for (let i = 0; i < n; i++) {
     const j = road.wrap(i + 4), k = road.wrap(i - 4);
     if (!road.closed && (i < 4 || i >= n - 4)) continue;
     const a = road.P[k], b = road.P[i], c = road.P[j];
     const run = Math.hypot(c[0] - a[0], c[2] - a[2]);
-    // Not in a jump zone: a car flies over a steep drop there (a landing slope, the air under a kicker).
+    // Not in a jump zone (a car flies over a steep drop there: a landing slope, the air under a kicker), nor on a section the author
+    // ticked as a landing (nodes[i].landing: from that node to the next).
     const flying = map.ai.zones.some((z) => z.jump && within(road, road.Cum[i], z.from, z.to));
-    if (run > 1 && !flying) { const sl = Math.abs(c[1] - a[1]) / run; if (sl > worstSlope) { worstSlope = sl; worstSlopeS = road.Cum[i]; } }
+    const landing = !!nodes[road.Seg[i]]?.landing;
+    if (run > 1 && !flying && !landing) { const sl = Math.abs(c[1] - a[1]) / run; if (sl > worstSlope) { worstSlope = sl; worstSlopeS = road.Cum[i]; worstSlopeSeg = road.Seg[i]; } }
     const radius = turnRadius(a, b, c);
     const seg = road.Seg[i];
     if (radius < road.W[i] * 1.05 && !seen.has(seg)) {
@@ -42,8 +44,9 @@ export function validate(map, road, meta, groundAt = null) {
       warn(`A bend near node ${seg + 1} (radius ${radius.toFixed(0)} m) is tighter than the road is wide: the inside edge folds over itself. Widen the bend or narrow the road.`, { s: road.Cum[i], node: seg });
     }
   }
-  if (worstSlope > 0.6) err(`A slope of ${(worstSlope * 100).toFixed(0)}% near ${worstSlopeS.toFixed(0)} m: cars cannot climb it.`, { s: worstSlopeS });
-  else if (worstSlope > 0.35) warn(`A slope of ${(worstSlope * 100).toFixed(0)}% near ${worstSlopeS.toFixed(0)} m: slow cars will struggle up it.`, { s: worstSlopeS });
+  const landingTip = ` If cars land on it from a jump, select node ${worstSlopeSeg + 1} and tick Landing?.`;
+  if (worstSlope > 0.6) err(`A slope of ${(worstSlope * 100).toFixed(0)}% near ${worstSlopeS.toFixed(0)} m: cars cannot climb it.${landingTip}`, { s: worstSlopeS, node: worstSlopeSeg });
+  else if (worstSlope > 0.35) warn(`A slope of ${(worstSlope * 100).toFixed(0)}% near ${worstSlopeS.toFixed(0)} m: slow cars will struggle up it.${landingTip}`, { s: worstSlopeS, node: worstSlopeSeg });
 
   for (let i = 0; i < nodes.length; i++) if (Math.abs(nodes[i].bank) > 35) warn(`Node ${i + 1} is banked ${nodes[i].bank}°: cars slide off past about 30°.`, { node: i });
 

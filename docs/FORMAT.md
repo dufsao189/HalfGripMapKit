@@ -69,7 +69,7 @@ flicker. Every painted surface becomes its own mesh with that surface's handling
 | Field | Default | |
 |---|---|---|
 | `closed` | `true` | Races are laps: leave it closed. |
-| `nodes` | | At least 3. Each: `p` `[x,y,z]`, `w` half width (`12`), `bank` degrees (`0`; + drops the right edge), `l` / `r` the edge on each side from this node to the next (`"kerb"`), `surface` the road from this node to the next (`"asphalt"`, see [surfaces](#surfaces)). |
+| `nodes` | | At least 3. Each: `p` `[x,y,z]`, `w` half width (`12`), `bank` degrees (`0`; + drops the right edge), `l` / `r` the edge on each side from this node to the next (`"kerb"`), `surface` the road from this node to the next (`"asphalt"`, see [surfaces](#surfaces)), `landing` `true` if the road from this node to the next is a landing slope (editor only: the checker doesn't call it too steep; MapKit ignores it). |
 | `start` | `0` | The start line, along the road. The grid is behind it, the player at the back. |
 | `thickness` | `0.8` | Of the road slab. |
 | `centerLine` | `true` | Dashed line. |

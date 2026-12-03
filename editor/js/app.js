@@ -674,6 +674,7 @@ function selectPanel(m) {
       choice('Left edge', EDGES, () => n.l, (mm, v) => { mm.track.nodes[i].l = v; }, 'From this node to the next.'),
       choice('Right edge', EDGES, () => n.r, (mm, v) => { mm.track.nodes[i].r = v; }),
       choice('Surface', surfaceOptions(), () => n.surface || 'asphalt', (mm, v) => { mm.track.nodes[i].surface = v; }, 'What the road is made of from this node to the next: grip, drag and tyre sound. Or paint it with the Terrain tool (6) → Paint.'),
+      check('Landing?', () => n.landing, (mm, v) => { if (v) mm.track.nodes[i].landing = true; else delete mm.track.nodes[i].landing; }, 'From this node to the next is a landing slope: cars come down it from a jump, not drive up it, so the checker does not warn that it is too steep. Changes nothing in the game.'),
       h('p', { class: 'muted' }, `${s.toFixed(0)} m from the first node.`),
       h('div', { class: 'buttons' },
         btn('Start line here', () => set((mm) => { mm.track.start = Math.round(s); })),
