@@ -88,7 +88,9 @@ To play it you need, in the game's BepInEx/HalfGripMods folder:
   ${folder}/     (this folder)
 It turns up on the run map like the game's own tracks. To try it straight away, set
   TestMode = ${meta.id}
-in BepInEx/config/halfgrip.mapkit.cfg: every race is then on this map.
+in BepInEx/config/halfgrip.mapkit.cfg (MapKit's settings): every race is then on this map. Empty it again
+for normal runs. The game also makes a halfgrip.${meta.id}.cfg for the map itself: that one stays empty, maps
+have no settings of their own.
 `;
 }
 
