@@ -29,45 +29,6 @@ def prop(kind, x, y, z, yaw=0, s=None, color=None, **kw):
     return o
 
 
-def jump_park():
-    nodes = []
-    # North straight west to east with a crest; east hairpin; south straight with a ramp jump; west bend.
-    for x, y in [(-260, 0), (-150, 0), (-60, 6), (0, 10), (60, 3), (150, 0), (260, 0)]:
-        nodes.append(node(x, y, 140, 13))
-    # East hairpin round (300, 70), radius 70, from north to south.
-    for d in (30, 90, 150):
-        t = math.radians(d)
-        nodes.append(node(300 + 70 * math.sin(t), 0, 70 + 70 * math.cos(t), 13, 0, "kerb", "kerb+barrier"))
-    for x in (220, 80, -80, -220):
-        nodes.append(node(x, 0, 0, 13))
-    # West hairpin round (-300, 70), from south to north.
-    for d in (30, 90, 150):
-        t = math.radians(d)
-        nodes.append(node(-300 - 70 * math.sin(t), 0, 70 - 70 * math.cos(t), 13, 0, "kerb", "kerb+barrier"))
-    objects = [
-        prop("ramp", 40, 0, 0, -90, [16, 3.2, 14], "#c9a64a"),
-        prop("ramp", -45, 0, 0, 90, [16, 2.4, 22], "#c9a64a"),
-    ]
-    for z in (-9, 9):
-        objects.append(prop("barrel", 0, 0, z))
-    for k in range(10):
-        objects.append(prop("cone", 360 - k * 8, 0, 70 + 26 * math.cos(k / 3), 0, [1, 1.6, 1], "#ff6a10", solid=False))
-    for i in range(12):
-        objects.append(prop("light", -260 + i * 48, 14, 168, 0, [1, 1, 1], "#ffd9a0", range=40, intensity=3))
-    objects.append(prop("sign", 0, 0, 180, 180, [30, 8, 0.4], "#18181f", text="JUMP PARK", textColor="#ff40c0"))
-    return {
-        "format": 1, "name": "Jump Park", "author": "MapKit examples",
-        "environment": {"weather": "clear", "fog": {"on": True, "color": "#c9b89a", "start": 100, "end": 1300}, "ground": {"color": "#8a7a5a"}},
-        "track": {"closed": True, "start": 100, "nodes": nodes, "grid": GRID},
-        "ai": {"margin": 3, "spacing": 16, "heightWeight": 3, "zones": [
-            {"from": 180, "to": 360, "grip": 1, "jump": True},
-            {"from": 470, "to": 560, "grip": 0.8, "jump": False},
-            {"from": 930, "to": 1090, "grip": 1, "jump": True},
-        ]},
-        "objects": objects,
-    }
-
-
 def canyon():
     rng = random.Random(3)
     nodes = []
@@ -101,10 +62,9 @@ def canyon():
     }
 
 
-# editor/examples/figure-eight.json is not generated: it is the published Figure Eight map (github.com/dufsao189/HalfGripFigureEight),
-# made in the editor, and the editor opens it on a first visit.
-EXAMPLES = [("jump-park", "JumpPark", "mapkit_jumppark", jump_park),
-            ("canyon", "CanyonRun", "mapkit_canyon", canyon)]
+# editor/examples/figure-eight.json and jump-park.json are not generated: they are the published maps Figure Eight and Jump Park
+# (github.com/dufsao189/HalfGripFigureEight, HalfGripJumpPark), made in the editor. The editor opens Figure Eight on a first visit.
+EXAMPLES = [("canyon", "CanyonRun", "mapkit_canyon", canyon)]
 
 
 def main():

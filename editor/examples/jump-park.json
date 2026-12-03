@@ -1,8 +1,35 @@
 {
  "format": 1,
  "name": "Jump Park",
- "author": "MapKit examples",
+ "author": "dufsao189",
+ "host": "StadiumAsh",
+ "benchmark": 1,
+ "icon": "",
  "environment": {
+  "ground": {
+   "visible": true,
+   "size": 3000,
+   "y": 0,
+   "color": "#8a7a5a",
+   "surface": "dirt"
+  },
+  "terrain": {
+   "on": false,
+   "size": 2000,
+   "res": 128,
+   "cx": 0,
+   "cz": 0,
+   "heights": "",
+   "paint": "",
+   "surfaces": [
+    "grass",
+    "dirt",
+    "hardpack",
+    "snow",
+    "asphalt",
+    "ice"
+   ]
+  },
   "weather": "clear",
   "fog": {
    "on": true,
@@ -10,35 +37,55 @@
    "start": 100,
    "end": 1300
   },
-  "ground": {
-   "color": "#8a7a5a"
-  }
+  "light": {
+   "keepHost": true,
+   "sun": "#fff5e0",
+   "sunIntensity": 1,
+   "ambient": "#8c949e"
+  },
+  "headlights": false,
+  "grip": 0.5,
+  "music": ""
  },
  "track": {
   "closed": true,
+  "thickness": 0.8,
   "start": 100,
+  "centerLine": true,
+  "supports": true,
+  "colors": {
+   "road": "#333338",
+   "line": "#ebebdb",
+   "kerbA": "#cc1f1f",
+   "kerbB": "#f0f0f0",
+   "barrier": "#c7c7c2",
+   "wall": "#857f78",
+   "support": "#8c8c87"
+  },
   "nodes": [
    {
     "p": [
      -260,
-     0,
-     140
+     0.55,
+     141.73
     ],
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
      -150,
-     0,
-     140
+     0.98,
+     140.62
     ],
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
@@ -49,7 +96,8 @@
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
@@ -60,7 +108,8 @@
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
@@ -71,148 +120,219 @@
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
      150,
-     0,
+     0.7,
      140
     ],
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
-     260,
-     0,
+     221.62,
+     1.44,
      140
     ],
     "w": 13,
     "bank": 0,
-    "l": "kerb",
-    "r": "kerb"
+    "l": "kerb+barrier",
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
-     335.0,
-     0,
+     335,
+     9.75,
      130.62
     ],
     "w": 13,
-    "bank": 0,
-    "l": "kerb",
-    "r": "kerb+barrier"
+    "bank": 22,
+    "l": "kerb+barrier",
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
-     370.0,
-     0,
-     70.0
+     370,
+     10,
+     70
     ],
     "w": 13,
-    "bank": 0,
-    "l": "kerb",
-    "r": "kerb+barrier"
+    "bank": 22,
+    "l": "kerb+barrier",
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
-     335.0,
-     0,
+     335,
+     9.75,
      9.38
     ],
     "w": 13,
-    "bank": 0,
-    "l": "kerb",
-    "r": "kerb+barrier"
+    "bank": 22,
+    "l": "kerb+barrier",
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
      220,
-     0,
+     1.27,
      0
     ],
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
      80,
-     0,
+     0.27,
      0
     ],
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
      -80,
-     0,
+     0.17,
      0
     ],
     "w": 13,
     "bank": 0,
     "l": "kerb",
-    "r": "kerb"
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
-     -220,
-     0,
-     0
+     -257.27,
+     1.5,
+     -0.66
     ],
     "w": 13,
     "bank": 0,
-    "l": "kerb",
-    "r": "kerb"
+    "l": "kerb+barrier",
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
-     -335.0,
-     0,
+     -335,
+     7,
      9.38
     ],
     "w": 13,
-    "bank": 0,
-    "l": "kerb",
-    "r": "kerb+barrier"
+    "bank": 22,
+    "l": "kerb+barrier",
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
-     -370.0,
-     0,
-     70.0
+     -370,
+     10,
+     70
     ],
     "w": 13,
-    "bank": 0,
-    "l": "kerb",
-    "r": "kerb+barrier"
+    "bank": 22,
+    "l": "kerb+barrier",
+    "r": "kerb",
+    "surface": "asphalt"
    },
    {
     "p": [
-     -335.0,
-     0,
-     130.62
+     -335,
+     5.5,
+     132.02
     ],
     "w": 13,
-    "bank": 0,
-    "l": "kerb",
-    "r": "kerb+barrier"
+    "bank": 22,
+    "l": "kerb+barrier",
+    "r": "kerb",
+    "surface": "asphalt"
    }
   ],
   "grid": {
    "layout": "staggered",
+   "across": 3,
    "bots": 5,
    "behind": 10,
    "gap": 12,
    "lift": 1.5,
-   "playerAt": "back"
+   "playerAt": "back",
+   "custom": true,
+   "slots": [
+    {
+     "yaw": 90.9,
+     "player": false,
+     "p": [
+      -169.94,
+      0.52,
+      146.02
+     ]
+    },
+    {
+     "yaw": 91,
+     "player": false,
+     "p": [
+      -182.13,
+      0.3,
+      134.53
+     ]
+    },
+    {
+     "yaw": 91,
+     "player": false,
+     "p": [
+      -193.92,
+      0.14,
+      146.44
+     ]
+    },
+    {
+     "yaw": 90.8,
+     "player": false,
+     "p": [
+      -206.1,
+      0.04,
+      134.93
+     ]
+    },
+    {
+     "yaw": 90.3,
+     "player": false,
+     "p": [
+      -217.99,
+      0.01,
+      146.75
+     ]
+    },
+    {
+     "yaw": 89.7,
+     "player": true,
+     "p": [
+      -229.98,
+      0.06,
+      135.05
+     ]
+    }
+   ]
   }
  },
  "ai": {
@@ -227,9 +347,9 @@
     "jump": true
    },
    {
-    "from": 470,
-    "to": 560,
-    "grip": 0.8,
+    "from": 500,
+    "to": 595,
+    "grip": 0.95,
     "jump": false
    },
    {
@@ -237,18 +357,19 @@
     "to": 1090,
     "grip": 1,
     "jump": true
+   },
+   {
+    "from": 1323,
+    "to": 1415,
+    "grip": 0.95,
+    "jump": false
    }
   ]
  },
+ "surfaces": {},
  "objects": [
   {
-   "type": "ramp",
    "name": "",
-   "p": [
-    40,
-    0,
-    0
-   ],
    "rot": [
     0,
     -90,
@@ -259,16 +380,16 @@
     3.2,
     14
    ],
-   "color": "#c9a64a"
-  },
-  {
+   "color": "#c9a64a",
    "type": "ramp",
-   "name": "",
    "p": [
-    -45,
+    40,
     0,
     0
-   ],
+   ]
+  },
+  {
+   "name": "",
    "rot": [
     0,
     90,
@@ -279,44 +400,56 @@
     2.4,
     22
    ],
-   "color": "#c9a64a"
+   "color": "#c9a64a",
+   "type": "ramp",
+   "p": [
+    -45,
+    0,
+    0
+   ]
   },
   {
-   "type": "barrel",
    "name": "",
+   "rot": [
+    0,
+    0,
+    0
+   ],
+   "s": [
+    1,
+    1,
+    1
+   ],
+   "color": "#c03020",
+   "type": "barrel",
    "p": [
     0,
     0,
     -9
-   ],
+   ]
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
     0
-   ]
-  },
-  {
+   ],
+   "s": [
+    1,
+    1,
+    1
+   ],
+   "color": "#c03020",
    "type": "barrel",
-   "name": "",
    "p": [
     0,
     0,
     9
-   ],
-   "rot": [
-    0,
-    0,
-    0
    ]
   },
   {
-   "type": "cone",
    "name": "",
-   "p": [
-    360,
-    0,
-    96.0
-   ],
    "rot": [
     0,
     0,
@@ -328,16 +461,37 @@
     1
    ],
    "color": "#ff6a10",
+   "type": "cone",
+   "p": [
+    360,
+    0,
+    96
+   ],
    "solid": false
   },
   {
-   "type": "cone",
    "name": "",
+   "rot": [
+    0,
+    0,
+    0
+   ],
+   "s": [
+    1,
+    1.6,
+    1
+   ],
+   "color": "#ff6a10",
+   "type": "cone",
    "p": [
     352,
     0,
     94.57
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -349,16 +503,16 @@
     1
    ],
    "color": "#ff6a10",
-   "solid": false
-  },
-  {
    "type": "cone",
-   "name": "",
    "p": [
     344,
     0,
     90.43
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -370,16 +524,16 @@
     1
    ],
    "color": "#ff6a10",
-   "solid": false
-  },
-  {
    "type": "cone",
-   "name": "",
    "p": [
     336,
     0,
     84.05
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -391,16 +545,16 @@
     1
    ],
    "color": "#ff6a10",
-   "solid": false
-  },
-  {
    "type": "cone",
-   "name": "",
    "p": [
     328,
     0,
     76.12
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -412,16 +566,16 @@
     1
    ],
    "color": "#ff6a10",
-   "solid": false
-  },
-  {
    "type": "cone",
-   "name": "",
    "p": [
     320,
     0,
     67.51
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -433,16 +587,16 @@
     1
    ],
    "color": "#ff6a10",
-   "solid": false
-  },
-  {
    "type": "cone",
-   "name": "",
    "p": [
     312,
     0,
     59.18
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -454,16 +608,16 @@
     1
    ],
    "color": "#ff6a10",
-   "solid": false
-  },
-  {
    "type": "cone",
-   "name": "",
    "p": [
     304,
     0,
     52.04
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -475,16 +629,16 @@
     1
    ],
    "color": "#ff6a10",
-   "solid": false
-  },
-  {
    "type": "cone",
-   "name": "",
    "p": [
     296,
     0,
     46.88
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -496,16 +650,16 @@
     1
    ],
    "color": "#ff6a10",
-   "solid": false
-  },
-  {
    "type": "cone",
-   "name": "",
    "p": [
     288,
     0,
     44.26
    ],
+   "solid": false
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -513,20 +667,21 @@
    ],
    "s": [
     1,
-    1.6,
+    1,
     1
    ],
-   "color": "#ff6a10",
-   "solid": false
-  },
-  {
+   "color": "#ffd9a0",
    "type": "light",
-   "name": "",
    "p": [
     -260,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -538,17 +693,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     -212,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -560,17 +715,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     -164,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -582,17 +737,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     -116,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -604,17 +759,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     -68,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -626,17 +781,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     -20,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -648,17 +803,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     28,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -670,17 +825,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     76,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -692,17 +847,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     124,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -714,17 +869,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     172,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -736,17 +891,17 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     220,
     14,
     168
    ],
+   "range": 40,
+   "intensity": 3
+  },
+  {
+   "name": "",
    "rot": [
     0,
     0,
@@ -758,42 +913,20 @@
     1
    ],
    "color": "#ffd9a0",
-   "range": 40,
-   "intensity": 3
-  },
-  {
    "type": "light",
-   "name": "",
    "p": [
     268,
     14,
     168
    ],
-   "rot": [
-    0,
-    0,
-    0
-   ],
-   "s": [
-    1,
-    1,
-    1
-   ],
-   "color": "#ffd9a0",
    "range": 40,
    "intensity": 3
   },
   {
-   "type": "sign",
    "name": "",
-   "p": [
-    0,
-    0,
-    180
-   ],
    "rot": [
     0,
-    180,
+    -116.4,
     0
    ],
    "s": [
@@ -802,9 +935,57 @@
     0.4
    ],
    "color": "#18181f",
+   "type": "sign",
+   "p": [
+    -126.66,
+    0,
+    180
+   ],
    "text": "JUMP PARK",
-   "textColor": "#ff40c0"
+   "textColor": "#ff40c0",
+   "wall": true,
+   "solid": true
+  },
+  {
+   "name": "",
+   "rot": [
+    -4.9,
+    90,
+    0
+   ],
+   "s": [
+    7.74,
+    2.4,
+    22
+   ],
+   "color": "#c9a64a",
+   "type": "ramp",
+   "p": [
+    -65.88,
+    5.96,
+    149.22
+   ]
+  },
+  {
+   "name": "",
+   "rot": [
+    -4.9,
+    90,
+    0
+   ],
+   "s": [
+    7.74,
+    2.4,
+    22
+   ],
+   "color": "#c9a64a",
+   "type": "ramp",
+   "p": [
+    -65.88,
+    5.96,
+    130.75
+   ]
   }
  ],
- "icon": ""
+ "custom": {}
 }

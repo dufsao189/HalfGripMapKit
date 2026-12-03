@@ -1091,6 +1091,7 @@ $('#examples').addEventListener('change', async (e) => {
   if (!confirmBox('Open the example? (Your map can be got back with Undo.)')) return;
   try {
     const m = normalize(await (await fetch(`examples/${name}.json`)).json());
+    m.author = '';   // the example's author is not yours: exports would carry it
     store.replace(m, newMeta(m.name), '');
     vp.frame(new Curve(m.track.nodes, m.track.closed));
   } catch (err) { toast('Could not load the example: ' + err.message); }
