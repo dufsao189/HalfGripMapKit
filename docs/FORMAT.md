@@ -1,0 +1,102 @@
+# map.json (format 1)
+
+A MapKit map is a HalfGripTools mod folder:
+
+```
+MyMap/
+  mod.json        HalfGripTools' manifest: "id", "name", "version", "requires": ["mapkit"], ...
+  map.json        the map (this file)
+  icon.png        128x128, shown in the mod manager
+  map_icon.png    20x20 pixel art, shown on the run map (map.json "icon")
+  src/*.cs        optional: the map's own code (see SCRIPTING.md)
+  audio/*.ogg     optional: the map's own race song (map.json environment.music)
+```
+
+The editor writes every field. A hand-written map.json needs only what differs from the defaults below; anything missing or of the
+wrong type falls back to its default. Coordinates are the game's: metres (game units), **y up**, left-handed (Unity). Colours are
+`"#rrggbb"`. A distance "along the road" (`s`) is measured from the first track node, in the driving direction, on the road's
+curve (see *The curve* below).
+
+## Top level
+
+| Field | Default | |
+|---|---|---|
+| `format` | `1` | MapKit refuses a format newer than it knows. |
+| `name` | the mod id | Shown on the run map. |
+| `author` | `""` | |
+| `host` | `"StadiumAsh"` | The game map whose scene the map is built inside (sky, sun, start lights). Its own track and scenery are hidden. |
+| `trackIndex` | `0` | `0`: a stable number from the mod id, 1000-8999. Other map mods use 20-41. |
+| `benchmark` | `1` | Time objectives are the host's, scaled by lap length, times this. Lower is harder. |
+| `icon` | `""` | A png in the map's folder for the run map. |
+| `environment` | | below |
+| `track` | | below |
+| `ai` | | below |
+| `objects` | `[]` | below |
+| `custom` | `{}` | Anything; handed to the map's script. |
+
+## environment
+
+| Field | Default | |
+|---|---|---|
+| `weather` | `"clear"` | `clear`, `rain`, `snow`, `ash` |
+| `fog.on` / `color` / `start` / `end` | `true`, `#9ea8b3`, `80`, `1400` | |
+| `light.keepHost` | `true` | `false`: the three below replace the host's lighting. |
+| `light.sun` / `sunIntensity` / `ambient` | `#fff5e0`, `1`, `#8c949e` | |
+| `headlights` | `false` | Cars' headlights on. |
+| `grip` | `1` | Tyre grip for everyone (0.2-2). |
+| `music` | `""` | An `.ogg` (or `.wav`) in the map's folder, played instead of the race songs. |
+| `ground.visible` / `size` / `y` / `color` | `true`, `3000`, `0`, `#5c6645` | A flat square of ground centred under the track. |
+
+## track
+
+| Field | Default | |
+|---|---|---|
+| `closed` | `true` | Races are laps: leave it closed. |
+| `nodes` | | At least 3. Each: `p` `[x,y,z]`, `w` half width (`12`), `bank` degrees (`0`; + drops the right edge), `l` / `r` the edge on each side from this node to the next (`"kerb"`). |
+| `start` | `0` | The start line, along the road. The grid is behind it, the player at the back. |
+| `thickness` | `0.8` | Of the road slab. |
+| `centerLine` | `true` | Dashed line. |
+| `supports` | `true` | Pillars wherever the road is over 2 m above the ground. |
+| `colors` | | `road`, `line`, `kerbA`, `kerbB`, `barrier`, `wall`, `support` |
+
+Edges: `none`, `kerb` (2.4 m, flat, red/white), `barrier` (1.6 m high), `wall` (4.5 m), `kerb+barrier`, `kerb+wall`. Barriers and
+walls count as walls to the game.
+
+### The curve
+
+The road runs through the nodes as a centripetal (alpha 0.5) Catmull-Rom spline. Each span between two nodes is cut into
+`max(2, ceil(span length / 2))` samples; width and banking are eased between the two nodes with smoothstep. For an open track the
+ends are extended by mirroring. `MapKit/src/Curve.cs` and `editor/js/curve.js` are the same code.
+
+## ai
+
+| Field | Default | |
+|---|---|---|
+| `margin` | `3` | Metres the bots keep off each edge of the road. |
+| `spacing` | `16` | Metres between the bots' waypoints. They aim about 1.5 waypoints ahead: shorter follows tight bends, longer cuts corners. |
+| `heightWeight` | `3` | Heights count this many times over when the game works out where a car is. Raise it for roads stacked over each other. |
+| `custom` | absent | A hand-drawn path for the bots instead of the road: nodes `{ "p": [x,y,z], "w": room either side }`, always a loop. |
+| `zones` | `[]` | `{ "from": s, "to": s, "grip": 1, "jump": false }`. `grip` < 1: the bots plan with less grip there (brake earlier). `jump`: they don't slow for the crest, random drops never land there, stuck bots are not put back inside it. A zone may wrap past the start. |
+
+## objects
+
+Every object: `type`, `name` (`""`), `p` (the middle of its base), `rot` (Euler degrees, Unity order), `s` (size), `color`.
+Solid shapes also take `solid` (`true`), `wall` (`false`: counts as a track wall), `unlit` (`false`: glows).
+
+| `type` | Uses | |
+|---|---|---|
+| `box` | `s` | |
+| `ramp` | `s` | Rises along its +Z to height `s.y`. |
+| `cylinder` | `s` | Pillar: `s.x`/`s.z` diameters, `s.y` height. |
+| `cone` | `s` | Traffic cone. |
+| `tyres` | `s` | A stack, one tyre per 0.7 m of `s.y`. |
+| `tree` | `s` | Trunk and a cone of leaves (`color`). |
+| `rock` | `s`, `seed` | A lumpy boulder. |
+| `sign` | `s`, `text`, `textColor` | A board with text on its +Z face. |
+| `light` | `color`, `range`, `intensity` | A point light. |
+| `barrel` | | The game's explosive barrel. |
+| `wreck` | `seed`, `rot` | A burnt-out car from the game's AI car models. |
+| `reset` | `s.x`, `s.z`, `rot.y`, `to` | A box: a car that resets inside it goes back to the road at `to`. |
+
+An object with a `name` becomes its own game object of that name (under the map's root), so a script can find it; the rest are
+batched by colour.

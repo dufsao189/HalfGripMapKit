@@ -1,0 +1,12 @@
+{
+  "id": "mapkit_jumppark",
+  "name": "Jump Park (MapKit example)",
+  "version": "1.0.0",
+  "author": "dufsao189",
+  "description": "An example map for Half Grip MapKit.",
+  "requires": [
+    "mapkit"
+  ],
+  "gameVersion": "0.419",
+  "tools": "1.0.6"
+}

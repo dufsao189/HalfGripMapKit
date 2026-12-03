@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Half Grip MapKit</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }
+</script>
+<script src="vendor/jszip.min.js"></script>
+</head>
+<body>
+<header id="top">
+  <div class="brand"><img src="icon.svg" alt=""><span>Half Grip <b>MapKit</b></span></div>
+  <nav class="file">
+    <button id="btn-new" title="Start a new map">New</button>
+    <button id="btn-open" title="Open an exported map (.zip) or a map.json">Open…</button>
+    <select id="examples" title="Open an example map">
+      <option value="">Examples…</option>
+      <option value="figure-eight">Figure eight (bridge)</option>
+      <option value="jump-park">Jump park (ramps, zones)</option>
+      <option value="canyon">Canyon run (banking, walls)</option>
+    </select>
+    <button id="btn-export" class="primary" title="Download the map as a mod to install (Ctrl+S)">Export mod (.zip)</button>
+    <button id="btn-json" title="Download just map.json">map.json</button>
+    <span class="sep"></span>
+    <button id="btn-undo" title="Undo (Ctrl+Z)">↶</button>
+    <button id="btn-redo" title="Redo (Ctrl+Shift+Z)">↷</button>
+    <span class="sep"></span>
+    <button id="btn-drive" title="Push a marker round the map (P)">▶ Test run</button>
+  </nav>
+  <span id="title"></span>
+  <nav id="main-tabs">
+    <button data-tab="3d" class="on">Map</button>
+    <button data-tab="code">Code</button>
+    <button data-tab="json">map.json</button>
+    <button data-tab="help">Help</button>
+  </nav>
+  <input id="file-open" type="file" accept=".zip,.json" hidden>
+</header>
+
+<main>
+  <aside id="tools">
+    <button data-tool="select" title="Select and move (1)"><i>⬚</i>Select</button>
+    <button data-tool="track" title="Lay out the road (2)"><i>〰</i>Track</button>
+    <button data-tool="ai" title="Edit a hand-drawn AI path (3)"><i>◇</i>AI path</button>
+    <button data-tool="props" title="Place objects (4)"><i>▲</i>Objects</button>
+    <button data-tool="zones" title="Mark AI zones on the road (5)"><i>▭</i>Zones</button>
+    <div id="palette" hidden></div>
+  </aside>
+
+  <section class="tab-page on" id="tab-3d">
+    <div id="view"></div>
+    <div id="hud" hidden></div>
+  </section>
+  <section class="tab-page" id="tab-code">
+    <div class="code-bar">
+      <span><b>src/Custom.cs</b>: compiled by HalfGripTools when the game starts. Errors appear in <code>BepInEx/LogOutput.log</code>. See <a href="#" onclick="document.querySelector('[data-tab=help]').click();return false">Help → Scripting</a>.</span>
+    </div>
+    <div id="code-host"></div>
+  </section>
+  <section class="tab-page" id="tab-json">
+    <div class="code-bar"><span>The map as MapKit reads it. Edit and press Apply (undo works).</span><button id="json-apply" class="primary">Apply</button></div>
+    <textarea id="json-text" spellcheck="false"></textarea>
+  </section>
+  <section class="tab-page" id="tab-help">
+    <article class="help">
+      <h1>Half Grip MapKit</h1>
+      <p>Make race maps for Half Grip. A map is a small mod: export it, unzip it into <code>BepInEx/HalfGripMods</code>, and it turns up on the run map like the game's own tracks. Players need <b>MapKit</b> installed once (it builds every MapKit map) and <a href="https://github.com/4l3x4nd3r0/HalfGripMods">HalfGripTools</a>.</p>
+
+      <h2>Making a map</h2>
+      <ol>
+        <li><b>Track (2)</b>: click the ground to add nodes after the selected one, click the road to insert one. Drag a node with the gizmo: the green arrow lifts it, for hills, bridges and ramps. Per node: half width, banking, and what runs along each edge (kerb, barrier, wall).</li>
+        <li><b>Start line</b>: Track panel, or select a node and press <i>Start line here</i>. The grid (white slots) sits behind it.</li>
+        <li><b>Objects (4)</b>: pick a shape and click. Ramps and signs face down the road. <kbd>W</kbd> move, <kbd>E</kbd> rotate, <kbd>R</kbd> resize, <kbd>Ctrl+D</kbd> duplicate. Give an object a name if your script needs it.</li>
+        <li><b>AI</b>: the bots follow the road less a margin, or a path you draw (AI panel → <i>Draw my own path</i>, then the AI path tool). The coloured line estimates their speed: red is braking. Add <b>zones (5)</b> where they come in too hot (less grip: they brake earlier) and over jumps (they don't slow for the crest, and random drops never land there).</li>
+        <li><b>World</b>: weather, fog, light, ground, and your own music (.ogg).</li>
+        <li><b>Check</b>: fix what it lists. Bridges need 9 m of clearance; bends tighter than the road is wide fold over themselves.</li>
+        <li><b>Test run (P)</b>: push a marker round to check the flow and the jumps. It is a rough editor tool, not the game's handling.</li>
+        <li><b>Export</b>, unzip into <code>BepInEx/HalfGripMods</code>. To go straight to your map, set <code>TestMode = yourmapid</code> in <code>BepInEx/config/halfgrip.mapkit.cfg</code>.</li>
+      </ol>
+
+      <h2>Keys</h2>
+      <table class="keys">
+        <tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>Select, Track, AI path, Objects, Zones</td></tr>
+        <tr><td>Right drag / middle drag / wheel</td><td>Orbit / pan / zoom</td></tr>
+        <tr><td><kbd>F</kbd> / <kbd>T</kbd></td><td>Focus the selection (or the track) / top view</td></tr>
+        <tr><td><kbd>Del</kbd></td><td>Delete the selection</td></tr>
+        <tr><td><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Shift+Z</kbd></td><td>Undo / redo</td></tr>
+        <tr><td><kbd>Ctrl+S</kbd></td><td>Export the mod</td></tr>
+        <tr><td><kbd>P</kbd></td><td>Test run (Esc stops)</td></tr>
+      </table>
+
+      <h2 id="scripting">Scripting</h2>
+      <p>Map panel → <i>Add a script</i> gives the map a <code>src/Custom.cs</code>, compiled by HalfGripTools when the game starts (C# 10, against the game's own code, Unity and Harmony). MapKit calls the static methods of a class named <code>MapScript</code>:</p>
+      <table class="keys">
+        <tr><td><code>OnBuild(GameObject root, IDictionary&lt;string, object&gt; map)</code></td><td>The map has just been built. Named objects are children of <code>root</code>.</td></tr>
+        <tr><td><code>OnRaceStart()</code></td><td>The lights went green.</td></tr>
+        <tr><td><code>OnLap(int lap)</code></td><td>The player started a lap.</td></tr>
+        <tr><td><code>OnFinish()</code> / <code>OnUnload()</code></td><td>The player finished / the map is left.</td></tr>
+      </table>
+      <p><code>map</code> holds <code>"custom"</code> (your JSON from the Map panel), <code>"pointAt"</code>, <code>"rightAt"</code>, <code>"forwardAt"</code> (<code>Func&lt;float, Vector3&gt;</code>: s metres along the road), <code>"widthAt"</code>, <code>"roadS"</code>, <code>"length"</code>, <code>"start"</code>, <code>"trackManager"</code>, <code>"log"</code>. The code must contain exactly one <code>HalfGripMod</code> class (the template has it). Full reference: <a href="https://github.com/dufsao189/HalfGripMapKit/blob/main/docs/SCRIPTING.md">docs/SCRIPTING.md</a>.</p>
+
+      <h2>Your work</h2>
+      <p>The editor saves to this browser as you go (not the music file). Export to keep a copy: an exported .zip opens again with <i>Open…</i>, code and all.</p>
+      <p class="muted">Half Grip MapKit is a fan-made tool, not made or endorsed by the developers of Half Grip. Maps are built from the game at runtime; nothing of the game is included.</p>
+    </article>
+  </section>
+
+  <aside id="side">
+    <nav id="panel-tabs">
+      <button data-panel="select">Selected</button>
+      <button data-panel="map">Map</button>
+      <button data-panel="track">Track</button>
+      <button data-panel="ai">AI</button>
+      <button data-panel="world">World</button>
+      <button data-panel="check">Check</button>
+    </nav>
+    <div id="panel"></div>
+  </aside>
+</main>
+<footer id="status"></footer>
+<span id="version"></span>
+<div id="toasts"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
